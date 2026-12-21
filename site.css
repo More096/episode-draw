@@ -40,14 +40,14 @@ main{position:relative;padding-bottom:36px}
 .middle{position:relative;z-index:1}
 .controller{min-height:54px;justify-content:center;padding:0 20px}
 form{gap:12px;justify-content:center;width:100%;animation:in .36s both}
-.nickname,.draw,.observe,.take{height:54px;border-radius:12px}
+.nickname,button.draw,.observe,.take{height:54px;border-radius:12px}
 .nickname{width:270px;max-width:38%;padding:0 18px;gap:12px;background:#101a30e8;color:#9eafcc;transition:border-color .2s}
 .nickname:focus-within{border-color:#f5cb80;box-shadow:0 0 0 3px #f5cb801f}
 .nickname input{width:100%;color:white;padding:0;outline:none}
 .nickname input::placeholder{color:#9eacc5}
 .gold{color:#38210a;font-weight:700;background:linear-gradient(112deg,#ffdda1 0%,#ffcd78 53%,#f1ae4c 100%);border:1px solid #ffdf9c;box-shadow:inset 0 1px #fff4,0 3px 22px #ecac4524;border-radius:11px}
 .gold:hover:not(:disabled){box-shadow:0 4px 28px #ffbd555c;transform:translateY(-2px);filter:brightness(1.06)}
-.draw,.take{font-size:1.09rem;letter-spacing:.045em;min-width:178px}
+button.draw,.take{font-size:1.09rem;letter-spacing:.045em;min-width:178px}
 .take{min-width:248px}
 .observe{min-width:116px;background:#0f1b34ca;border:1px solid #344c75;color:#cad9f2}
 .support{margin:15px 0 0;color:#9daec8;font-size:.902rem;display:flex;align-items:center;justify-content:center;gap:12px}
@@ -139,7 +139,7 @@ dialog.wide{width:660px}
 .controller{padding:0 5%}.art{margin-top:0;margin-bottom:calc(var(--artH)*-.085)}
 .arena{height:calc(var(--artH)*.915);margin-top:calc(var(--artH)*-.915);gap:3vw}.choice{width:28vw;gap:3px;padding:12px 4px;font-size:1rem;border-radius:14px}
 .status{font-size:1rem;gap:6px}.support{font-size:.86rem;gap:7px;margin-top:12px}.smallaction{font-size:.84rem;padding:5px 8px}
-form{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;max-width:470px}.nickname,.draw,.observe{height:47px;font-size:1rem;min-width:0;max-width:none;width:100%}
+form{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;max-width:470px}.nickname,button.draw,.observe{height:47px;font-size:1rem;min-width:0;max-width:none;width:100%}
 .nickname{grid-column:1/-1;padding:0 14px}
 .board{margin-top:29px;width:90%;max-width:470px}.boardtop h2{font-size:1.05rem}.cards{grid-template-columns:1fr;gap:10px;margin-top:13px}
 .seat{min-height:70px;padding:11px 17px;gap:14px;border-radius:12px}.seattext{display:flex;flex:1;align-items:center;justify-content:space-between;gap:10px}
@@ -148,4 +148,25 @@ form{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;max-width:470px}.nick
 .sheet{padding:25px 21px}.close{top:15px;right:11px}.sheet h2{font-size:1.1rem}.episode{grid-template-columns:80px 1fr;gap:7px}.episode p{grid-column:1/-1}.shareline h3{font-size:.98rem}
 }
 @media(max-width:380px){.tools{gap:9px}.brand{letter-spacing:0}.share{padding:0 7px}.brand-icon{width:20px}.titles{gap:10px}.online{font-size:.75rem}.support{font-size:.79rem;gap:4px}.below{flex-wrap:wrap}.smallaction{margin-left:0}.heading{padding-top:20px}}
+/* Keep the entire draw stage in normal flow, including the turn prompt and action. */
+.stage.draw,.stage.spinning{height:auto;min-width:0;max-width:none;letter-spacing:normal}
+.stage.draw .controller,.stage.spinning .controller{min-height:56px}
+.stage.draw .take{min-width:0;width:min(100%,330px);height:56px;font-size:1.13rem;box-shadow:inset 0 1px #fff4,0 5px 30px #ffbd5545}
+.stage.draw .status,.stage.spinning .status{padding:10px 20px;max-width:100%;min-height:54px;color:#ffe6b2;border:1px solid #dcb67765;border-radius:13px;background:#0e1a32e8}
+.stage.draw .support,.stage.spinning .support{color:#d7e1f5;padding:0 12px;line-height:1.55}
+.now .seattext span{color:#ffdc96;font-weight:650}
+.now .seattext i{background:#ffd284;box-shadow:0 0 9px #ffc66b80}
+@media(max-width:700px){
+.stage.draw,.stage.spinning{--art:min(142vw,84vh)}
+.stage.draw .heading,.stage.spinning .heading{padding-top:22px}
+.stage.draw .heading p,.stage.spinning .heading p{gap:8px;font-size:.88rem;flex-wrap:wrap;padding:0 10px}
+.stage.draw .take{width:min(100%,340px)}
+.stage.draw .support,.stage.spinning .support{margin-top:10px;font-size:.9rem}
+.stage.draw + .board,.stage.spinning + .board{margin-top:24px}
+}
+@media(max-height:500px) and (orientation:landscape){
+.stage.draw,.stage.spinning{--art:min(90vw,65vh)}
+.stage.draw .heading,.stage.spinning .heading{padding-top:12px}
+.stage.draw .titles h1,.stage.spinning .titles h1{font-size:1.8rem}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
