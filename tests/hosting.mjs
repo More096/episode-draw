@@ -35,7 +35,7 @@ const css=readFileSync('docs/site.css','utf8');
 const js=readFileSync('docs/app.js','utf8');
 for(const match of [...html.matchAll(/(?:href|src)="([^"]+)"/g),...css.matchAll(/url\(([^)]+)\)/g)]){
   assert.ok(match[1].startsWith('./'));
-  assert.ok(readFileSync('docs/'+match[1]).length>0);
+  assert.ok(readFileSync('docs/'+match[1].split(/[?#]/,1)[0]).length>0);
 }
 assert.ok(![html,css,js].join('').includes('chatgpt.site'));
 assert.ok(!js.includes('悬吊救援、双人动作'));

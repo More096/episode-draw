@@ -4,7 +4,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Clapperboard, CircleHelp, Users, Share2, UserRound, Shuffle, Film, Copy, Check, X, Eye, Ticket, BarChart3, RefreshCw, LoaderCircle, ShieldCheck, AlertCircle, LockKeyhole, Radio, ClipboardList, Sparkles } from "lucide-react";
 type Assessment={score:string;key:string;focus:string;handover:string;episodes:{num:number;score:number;memo:string}[]};
-declare global { interface Window {EPISODE_API_ORIGIN?:string} }
+declare global { interface Window {EPISODE_API_ORIGIN?:string; episodeRoomFetch?:(url:string, init:RequestInit)=>Promise<Pick<Response, "status"|"json">>} }
 const configured=(window.EPISODE_API_ORIGIN||"").trim().replace(/\/+$/, "");
 const api=configured||location.origin;
 const problem=(!configured&&location.hostname.endsWith(".github.io"))?"尚未连接抽签后台，请联系房间创建者。":
@@ -86,7 +86,7 @@ function Page(){
     if(mutate){sending.current=true;setBusy(true)}
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),8500);
-    const post=async(data:Record<string,unknown>)=>fetch(api+"/api/room",{method:"POST",cache:"no-store",signal:controller.signal,
+    const post=async(data:Record<string,unknown>)=> (window.episodeRoomFetch || fetch)(api+"/api/room",{method:"POST",cache:"no-store",signal:controller.signal,
       headers:{"Content-Type":"application/json","x-seat":seat.current},body:JSON.stringify(data)});
     try{
       if(!seat.current){
@@ -204,7 +204,7 @@ function Page(){
         {full?<div className="endmark"><Sparkles/> 三签已揭晓 <Sparkles/></div>:
         <div className="middle">
           <div className="controller" aria-live="polite">
-            {problem?<div className="status"><AlertCircle size={22}/>{problem}</div>:offline?<div className="status"><LoaderCircle className="spinner" size={22}/>连接中断，正在重新同步</div>
+            {problem?<div className="status"><AlertCircle size={22}/>{problem}</div>:offline?<div className="status"><LoaderCircle className="spinner" size={22}/>连接中断，正在自动重试</div>
             :!room?<div className="status"><LoaderCircle className="spinner" size={22}/>正在同步抽签进度</div>
             :phase==="lobby"?(isPlayer?<div className="status"><Check size={22}/>已入座，等待其他成员<button className="smallaction" disabled={busy} onClick={()=>void request("leave")}>退出席位</button></div>
               :watch?<div className="status"><Eye size={21}/>正在围观<button className="smallaction" onClick={()=>setWatch(false)}>我也要抽签</button></div>
