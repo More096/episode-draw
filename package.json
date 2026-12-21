@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node tests/room.mjs && node tests/hosting.mjs && node tests/routes.mjs"
+    "test": "node tests/room.mjs && node tests/hosting.mjs && node tests/routes.mjs && node tests/custom-api.mjs && node tests/custom-engine.mjs && node tests/rehearsal.mjs"
   },
   "devDependencies": {
     "react": "19.2.6",

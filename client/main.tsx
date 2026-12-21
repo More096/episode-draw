@@ -4,7 +4,7 @@ import { useRef, useState, useEffect, useCallback } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Clapperboard, CircleHelp, Users, Share2, UserRound, Shuffle, Film, Copy, Check, X, Eye, Ticket, BarChart3, RefreshCw, LoaderCircle, ShieldCheck, AlertCircle, LockKeyhole, Radio, ClipboardList, Sparkles } from "lucide-react";
 type Assessment={score:string;key:string;focus:string;handover:string;episodes:{num:number;score:number;memo:string}[]};
-declare global { interface Window {EPISODE_API_ORIGIN?:string; episodeRoomFetch?:(url:string, init:RequestInit)=>Promise<Pick<Response, "status"|"json">>} }
+declare global { interface Window {inRehearsal?:boolean;startRehearsal:(name:string)=>void;EPISODE_API_ORIGIN?:string; episodeRoomFetch?:(url:string, init:RequestInit)=>Promise<Pick<Response, "status"|"json">>} }
 const configured=(window.EPISODE_API_ORIGIN||"").trim().replace(/\/+$/, "");
 const api=configured||location.origin;
 const problem=(!configured&&location.hostname.endsWith(".github.io"))?"尚未连接抽签后台，请联系房间创建者。":
@@ -178,9 +178,13 @@ function Page(){
         <span className={"online"+(offline?" bad":"")}><i/>{problem?"未连接":offline?"重连中":room?room.online+" 人在线":"连接中"}</span>
         <span className="vline"/>
         <button className="subtle" onClick={()=>setModal("help")} aria-label="抽签规则"><CircleHelp size={17}/><span>抽签规则</span></button>
-        <button className="share" onClick={()=>setModal("share")}><Share2 size={16}/><span>分享<span className="roomword">房间</span></span></button>
+        <button hidden={window.inRehearsal} className="share" onClick={()=>setModal("share")}><Share2 size={16}/><span>分享<span className="roomword">房间</span></span></button>
       </div>
     </div></header>
+    <nav className="modebar" aria-label="抽签方式">{window.inRehearsal?<><b>本机测试 · 不影响正式房间</b><a href="./">退出测试</a></>:<>
+      <b>剧本抽签</b><a href="?new=1">自定义抽签</a>
+      {(isPlayer?players[mine]:name)==="shyhs"&&<button type="button" onClick={()=>window.startRehearsal("shyhs")}>测试</button>}
+    </>}</nav>
     <main>
       <section className={"stage "+phase} aria-label="抽签区">
         <div className="heading">
