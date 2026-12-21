@@ -1,0 +1,7 @@
+name = "episode-draw-more096"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-05-01"
+
+[[services]]
+binding = "ROOM"
+service = "episode-draw"
