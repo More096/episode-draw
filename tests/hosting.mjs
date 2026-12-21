@@ -43,5 +43,10 @@ assert.ok(js.includes('加入抽签'));
 assert.ok(js.includes('EPISODE_API_ORIGIN'));
 assert.ok(!js.includes('process.env.NODE_ENV'));
 assert.equal(new URL('./','https://team.github.io/episode-draw/index.html?test').href,'https://team.github.io/episode-draw/');
+// .draw is both a game phase on the section and a button class in the lobby.
+assert.doesNotMatch(css, /(?:^|[},\s])\.draw(?=[\s,{])/m, 'Never size the whole draw stage as a button');
+assert.match(css, /\.stage\.draw,\.stage\.spinning\{height:auto/);
+assert.match(html, /site\.css\?v=/);
+assert.ok(js.includes('抽取我的集数') && js.includes('轮到你了'));
 db.close();
 console.log('Passed same-origin and Pages authorization, CORS errors and preflight, shared state, seat privacy, static files and project subpath.');
