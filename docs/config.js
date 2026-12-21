@@ -1,2 +1,4 @@
-// GitHub Pages 部署时，填入后台 HTTPS 根地址，不含路径。同站部署留空。
-window.EPISODE_API_ORIGIN = "";
+// GitHub Pages 连接正式房间。由 Worker 直接提供页面时，使用同站接口。
+window.EPISODE_API_ORIGIN = location.hostname === "more096.github.io"
+  ? "https://episode-draw.shyhs666.workers.dev"
+  : "";

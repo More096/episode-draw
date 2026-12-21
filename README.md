@@ -2,19 +2,17 @@
 
 《困于继兄夜诱》三人集数抽签室。三个席位共用一个链接，其他人可以同步围观。第 1–7 集预留，第 8–18、19–29、30–40 集各一签。先暗选手势决定顺序，平局加赛。第三次抽签结束后，所有人同时看到三份分工和逐集难度评估。
 
-## 最快启用多人房间
+## 团队入口
 
-[通过 Cloudflare 部署完整应用](https://deploy.workers.cloudflare.com/?url=https://github.com/More096/episode-draw)
+统一使用 [GitHub Pages 抽签室](https://more096.github.io/episode-draw/)。三位参与者分别在自己的设备上输入昵称并加入，其他人点击「围观」。即使关闭 ChatGPT，抽签也能继续。第一次加入的人可以管理本轮。入座后请一直用同一浏览器和网址，以便刷新时识别自己的席位。
 
-在自己的 Cloudflare 账号中授权后部署。这个入口可能会在你的 GitHub 账号下创建一个项目副本。也可在 Workers 的 Git 集成中直接选择当前仓库，名称用 `episode-draw`，根目录用仓库根目录，部署命令用 `npx wrangler deploy`。前端和 Worker 都已构建，不用手工建表。部署成功后可直接把返回的 HTTPS 网址发给团队。
+## 当前部署
 
-## 使用 GitHub Pages 作为入口
-
-1. 先部署上面的后台。将 [docs/config.js](docs/config.js) 中的空字符串改成 Worker 的 HTTPS 根地址，例如 `https://episode-draw.example.workers.dev`，不要带 `/api/room`。这里只填写公开网址，不要填写令牌。
-2. 打开 [Pages 设置](https://github.com/More096/episode-draw/settings/pages)，选择 **Deploy from a branch**，分支选 **main**，目录选 **/docs**，保存。如果已从 **gh-pages** 分支发布，切换为 **main** 和 **/docs** 后保存，确保配置随主分支更新。
-3. GitHub 完成发布后，打开 `https://more096.github.io/episode-draw/`。邀请所有成员使用同一个网址。网页资源通过相对路径加载。当前服务端允许来自 `https://more096.github.io` 的请求，更换域名时请同步更新 [wrangler.json](wrangler.json) 的 `vars.PAGES_ORIGIN` 并重新部署后台。
-
-Pages 只提供静态文件。同步后台尚未配置时，页面会提示连接后台。仅在不同站点分别部署后端会产生独立的房间，原网站的席位及记录不会被复制。
+- GitHub Pages 从 `gh-pages` 分支根目录发布。这个分支里的 `config.js` 让页面连接 Cloudflare Worker。静态文件发布时，将 `main` 的 `docs/` 目录内容同步到该分支根目录，保留 `.nojekyll`。
+- Cloudflare Workers 已通过 GitHub 集成连接 `More096/episode-draw`，使用 `main` 分支、根目录 `/`、Node.js 24、空构建命令与 `npx wrangler deploy`。部署使用仓库内已构建的文件。修改前端和服务端后，先按下方流程构建并提交成品，再发布静态文件。
+- `docs/config.js` 只在项目的 GitHub Pages 主机上指定后台地址。Worker 自身的页面会通过同站接口连接同一个房间。跨站来源由 `wrangler.json` 的 `vars.PAGES_ORIGIN` 限定。更换域名时请同步更新这两处。
+- 重新连接 Cloudflare 时，选择「创建应用 → Continue with GitHub」，直接选择已有仓库，项目名使用 `episode-draw`。不要把部署凭据写进仓库。保留房间绑定和实例名称，避免意外创建空房间。
+- 本次部署使用独立的房间，旧站的席位和记录不会自动复制。
 
 ## 使用自己的 Node.js 服务
 
