@@ -1,0 +1,33 @@
+{
+  "name": "episode-draw",
+  "main": "./dist/worker.mjs",
+  "compatibility_date": "2026-05-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./docs",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DRAW_ROOM",
+        "class_name": "DrawRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "DrawRoom"
+      ]
+    }
+  ],
+  "vars": {
+    "PAGES_ORIGIN": "https://more096.github.io"
+  },
+  "no_bundle": true
+}
