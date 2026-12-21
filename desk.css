@@ -1,0 +1,122 @@
+[hidden]{display:none!important}
+.studio a,.modebar a{color:inherit;text-decoration:none}
+.modebar,.deskbrand,.deskTools,.practiceButtons,.playAgain,.clabel,.examples,.roomnote,.facts,.gestureRow,.deskstatus,.prize>div,.queue li{display:flex;align-items:center}
+.modebar{justify-content:center;gap:6px;font-size:.88rem;margin:14px auto 0;padding:4px;border-radius:28px;background:#071022de;border:1px solid #344a6b91;color:#b9c9e6;width:fit-content;max-width:97%}
+.modebar>*{padding:7px 18px;line-height:1.5;border-radius:24px;white-space:nowrap}
+.modebar b{color:var(--gold);font-weight:600;background:#263147}
+.modebar a:hover,.modebar button:hover{background:#23375c;color:white}
+.modebar button{color:#7debc7}
+.modebar+main .stage .heading{padding-top:clamp(15px,2.6vh,32px)}
+.studio{--frost:#101f39;--hair:#344a6b;--pale:#b2c4e0;--dim:#95a8c6;--shine:#ffdc98;padding-bottom:env(safe-area-inset-bottom)}
+.studio .nav{height:66px}
+.deskbrand{font-weight:700;letter-spacing:.07em;gap:10px;font-size:1.1rem}
+.deskbrand span{color:var(--shine);font-size:1.6rem}
+.deskTools{gap:20px;font-size:.91rem;color:var(--pale)}
+.studio button:not(:disabled),.studio a:hover{cursor:pointer}
+.studio button:disabled{opacity:.63}
+.studio a:hover,.copytext:hover,.examples button:hover{color:white}
+.createDesk,.live{width:min(92%,720px);margin:0 auto}
+.deckTitle,.liveTitle{text-align:center;padding:34px 0 24px}
+.deckTitle .titles h1,.liveTitle h1{font:700 clamp(1.9rem,4.8vw,2.8rem)/1.3 "Songti SC","STSong","SimSun",serif;color:#ffe1a3;letter-spacing:.055em;overflow-wrap:anywhere}
+.deckTitle p,.facts,.subcaption{margin-top:9px;color:var(--pale);font-size:.93rem}
+.glass,.prize,.queue,.deskstatus{background:linear-gradient(127deg,#152748ed,#0b1427ed);border-radius:20px;border:1px solid #3952769c;box-shadow:0 22px 48px #020a1b55}
+#maker{padding:28px 32px;display:block;text-align:left;font-size:.97rem}
+.columns,.modes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.studio label,.legend{font-weight:600;min-width:0}
+.studio input:not([type=radio]),.studio select,.studio textarea{font-family:inherit;font-size:16px;font-weight:400;line-height:1.55;display:block;width:100%;min-width:0;background:#060f20cc;color:#f0f4fe;border:1px solid #364d71;border-radius:11px;margin-top:9px;padding:12px 14px;transition:border-color .2s}
+.studio textarea{min-height:122px;resize:vertical;max-height:45vh}
+.studio input::placeholder,.studio textarea::placeholder{color:#8296b8}
+.studio select{height:51px}
+.studio select:disabled{opacity:.7}
+.studio input:focus,.studio select:focus,.studio textarea:focus{outline:0;border-color:#ffcf80;box-shadow:0 0 0 3px #ffcf8019}
+.clabel,.legend{margin:21px 0 9px}
+.clabel,.roomnote{justify-content:space-between;gap:10px;flex-wrap:wrap}
+.clabel em{font-size:.82rem;color:#ffda95;margin-left:6px;font-style:normal}
+.examples{gap:16px}
+.examples button,.textBtn,.copytext,.roomnote a{font-size:.86rem;color:#f4d293}
+.hint{font-size:.83rem;color:var(--dim);line-height:1.7;margin:8px 0 18px}
+.hint.centered{text-align:center;margin:12px 0 0}
+.modes label{display:block;position:relative;cursor:pointer}
+.modes input{position:absolute;left:14px;top:calc(50% - 8px);width:16px;height:16px;accent-color:#facc7c;margin:0}
+.modes span{display:block;border:1px solid var(--hair);background:#0b162b;border-radius:12px;padding:14px 8px 14px 42px}
+.modes input:checked + span{background:#3a3024aa;border-color:#dbae61;color:var(--shine)}
+.modes small{display:block;color:var(--pale);font-weight:400;margin-top:4px;font-size:.82rem}
+.calc{font-size:.89rem;color:var(--pale);margin:12px 0 20px}
+.wideaction{width:100%;height:52px;font-size:1.04rem;letter-spacing:.06em}
+.deskError{font-size:.91rem;color:#ffaf99}
+.deskError:not(:empty){margin:12px 0}
+.outline{border-radius:11px;min-height:43px;background:#142849;border:1px solid #4a6084!important;color:#c7d7ee;padding:0 16px;justify-content:center;display:inline-flex;align-items:center}
+.practiceButtons,.playAgain{gap:12px;margin-top:16px}
+.practiceButtons button,.playAgain button{flex:1;min-height:50px;padding:8px 14px;font-size:.95rem}
+#practiceOptions .hint{text-align:center;margin-bottom:0}
+.practiceFlag{display:inline-block;padding:6px 16px;border-radius:30px;margin:0 auto 15px;color:#6de6bf;background:#0f343d;border:1px solid #326255;font-size:.87rem}
+.liveTitle{padding-bottom:6px}
+.facts,.deskstatus,.gestureRow{justify-content:center;gap:10px}
+.facts{flex-wrap:wrap}.facts span{color:#dcab65}
+.ticketArt{position:relative;left:50%;width:min(134vw,1080px,105vh);aspect-ratio:2.8;transform:translateX(-50%);margin:0 0 -3%;pointer-events:none}
+.deskControl{position:relative;text-align:center;min-height:66px}
+.deskControl .wideaction{max-width:380px;font-size:1.09rem;height:56px}
+.deskstatus{box-shadow:none;max-width:530px;min-height:54px;padding:13px 18px;border-radius:14px;flex-wrap:wrap;color:var(--shine);margin:0 auto;font-size:1.06rem;overflow-wrap:anywhere}
+.deskstatus + button{margin-top:13px}
+#joinCustom{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;margin:0 auto;max-width:560px}
+#joinCustom input{margin:0}
+#joinCustom button{padding:0 20px;min-height:48px}
+.miniSpin{display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid #ffdc9870;border-top-color:var(--shine);animation:spin .78s linear infinite}
+.bout,.revealLabel{color:#ffe1a2;margin:22px auto 18px;font-size:1.09rem}
+.gestureRow{gap:15px;margin:20px auto}
+.gestureRow .choice{width:min(28vw,175px);padding:12px 6px;min-height:130px}
+.gestureRow .choice:disabled{opacity:.7}
+.queue{margin:26px auto 0;padding:20px 24px;box-shadow:none}
+.queue .boardtop{color:var(--pale);font-size:.91rem}
+.queue .boardtop h2{font-size:1.08rem;color:white}
+.queue ol,.prize ol{padding:0;list-style:none;margin:12px 0 0}
+.queue li{padding:12px;gap:16px;border:1px solid transparent;border-top-color:#35496b66}
+.queue li em{color:#a2b4d0;font:italic 1.24rem Georgia,serif}
+.queue li b{text-align:left;font-weight:550;flex:1;overflow-wrap:anywhere;min-width:0}
+.queue li span{color:#9db0ce;font-size:.88rem;flex:none}
+.queue li.onturn{border-color:#e4b964;background:#41342ba1;border-radius:11px}
+.queue li.onturn *{color:var(--shine)}
+.roomnote{margin:18px auto 2px;color:#a8bdd7;font-size:.86rem}
+.roomnote span{margin-right:auto}
+.prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+.prize{padding:20px;text-align:left;animation:flip .47s both;min-width:0}
+.prize>div{justify-content:space-between;gap:14px}
+.prize span{color:var(--pale);flex:none;font-size:.91rem}
+.prize b{font-size:1rem;overflow-wrap:anywhere}
+.prize li{padding:8px 0;color:var(--shine);overflow-wrap:anywhere;font-size:1.12rem;font-weight:600;border-top:1px dashed #35496b88}
+.prize li:only-child{font-size:1.5rem;padding:19px 0 8px;text-align:center}
+.copytext{margin-top:16px;padding:8px}
+.loading,.drawfail{padding:70px 16px;text-align:center;color:var(--pale)}
+.loading a,.drawfail button{margin:18px 12px;padding:10px 24px}
+@media(max-width:700px){
+.modebar{margin-top:11px;font-size:.84rem}
+.modebar>*{padding:6px 13px}
+.studio .nav{height:58px}
+.deskbrand{font-size:1rem;gap:6px}
+.deskTools{gap:12px;font-size:.86rem}
+.deckTitle,.liveTitle{padding:22px 0 18px}
+.liveTitle{padding-bottom:3px}
+.deckTitle p{font-size:.85rem}
+#maker{padding:18px 16px;border-radius:16px}
+.columns,.modes{gap:10px}
+#maker label,.legend{font-size:.9rem}
+.columns:first-child{grid-template-columns:1fr}
+.studio input:not([type=radio]),.studio select,.studio textarea{padding:10px;margin-top:6px}
+.studio select{height:47px}
+.studio textarea{height:133px}
+.modes span{padding:11px 5px 11px 28px}
+.modes input{left:8px;height:14px;width:14px;top:15px}
+.modes small{font-size:.77rem}
+.clabel,.legend{margin-top:16px}
+.examples{gap:10px}.examples button{font-size:.8rem}
+#joinCustom{grid-template-columns:1.5fr 1fr}
+#joinCustom input{grid-column:1/-1}
+.queue{padding:14px}
+.queue li{padding:11px 8px}
+.facts{font-size:.86rem;gap:5px}
+.gestureRow{gap:7px}
+.gestureRow .choice{font-size:.95rem}
+.practiceButtons button,.playAgain button{font-size:.9rem;padding:9px}
+.roomnote{font-size:.81rem}
+}
+@media(max-width:365px){.modes small{font-size:.72rem}.deskTools{gap:8px}.modebar>*{padding-inline:10px}}

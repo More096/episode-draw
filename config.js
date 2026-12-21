@@ -8,6 +8,7 @@
   const pages = 'https://episode-draw-more096.pages.dev';
   window.EPISODE_API_ORIGIN = worker;
   const paths = [pages + '/api/room', worker + '/api/room'];
+  window.DRAW_ENDPOINTS = paths.slice();
   let preferred = 0;
   async function send(index, init, timeout, action) {
     const controller = new AbortController();
