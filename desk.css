@@ -69,6 +69,12 @@
 .queue{margin:26px auto 0;padding:20px 24px;box-shadow:none}
 .queue .boardtop{color:var(--pale);font-size:.91rem}
 .queue .boardtop h2{font-size:1.08rem;color:white}
+.boardtop:has(.seatActions){gap:10px;flex-wrap:wrap}
+.seatActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto}
+.boardtop .seatClear{min-height:40px;padding:0 13px;border:1px solid #927748;border-radius:10px;background:#302a23;color:#ffda98;font-weight:550;gap:6px;white-space:nowrap}
+.seatClear:disabled{opacity:.55}
+.seatHint{margin:12px 0 0;font-size:.88rem;color:#b5c6e1;line-height:1.6}
+@media(max-width:400px){.seatActions{gap:7px}.boardtop .seatClear{padding-inline:8px}.seatActions,.seatActions .count{font-size:.85rem}}
 .queue ol,.prize ol{padding:0;list-style:none;margin:12px 0 0}
 .queue li{padding:12px;gap:16px;border:1px solid transparent;border-top-color:#35496b66}
 .queue li em{color:#a2b4d0;font:italic 1.24rem Georgia,serif}
