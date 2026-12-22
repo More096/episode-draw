@@ -1,4 +1,4 @@
-import {createLotteryEngine} from './engine.js?v=1';
+import {createLotteryEngine} from './engine.js?v=2';
 const core=createLotteryEngine();
 const app=document.getElementById('app');
 const $=sel=>document.querySelector(sel);
@@ -143,7 +143,7 @@ function simulate(body){
 function begin(){
   shell(nav('抽签室',testing?'<a href="?new=1&reuse=1">退出测试</a>':'<a href="?new=1">新建抽签</a><button class="share" id="invite">分享房间</button>')+
     '<main id="live" class="live"><div class="loading">正在同步房间…</div></main><dialog id="shareBox"><div class="sheet"><h2>分享房间</h2><p class="message">所有人使用这个链接加入或围观。请在同一浏览器里完成抽签。</p><input readonly id="link" aria-label="房间链接"/><div class="pair"><button class="outline" data-act="close">关闭</button><button class="gold" data-act="copy">复制链接</button></div></div></dialog>'+
-    '<dialog id="restart"><div class="sheet"><h2>换人重开？</h2><p class="message">新一轮会补齐所有签项，只保留房主席位。请先保存需要的结果。</p><div class="pair"><button class="outline" data-act="close">取消</button><button class="gold" data-act="confirm">换人重开</button></div></div></dialog>');
+    '<dialog id="restart" aria-labelledby="resetTitle"><div class="sheet"><h2 id="resetTitle"></h2><p class="message"></p><div class="pair"><button class="outline" data-act="close">取消</button><button class="gold" data-act="confirm"></button></div></div></dialog>');
   if(!testing){$('#link').value=href(code);$('#invite').onclick=()=>$('#shareBox').showModal()}
   app.onclick=onPress;
   app.onsubmit=e=>{e.preventDefault();if(e.target.id==='joinCustom')act('join',{name:$('#guest').value})};
@@ -175,7 +175,14 @@ async function act(action,extra={}){
       return;
     }
     if(room&&(data.revision<room.revision||(data.revision===room.revision&&data.now<room.now)))return;
+    if($('#restart').open&&(data.revision!==resetVersion.revision||data.round!==resetVersion.round||
+        data.phase!==room.phase||data.canClearSeats!==room.canClearSeats)){
+      $('#restart').close();
+      notice('房间已更新，请重新确认。');
+    }
     if(data.mine>=0||room?.round!==data.round)watch=false;
+    if(room&&data.round!==room.round&&data.phase==='lobby')
+      notice(data.host?'席位已重置，可用原链接邀请成员。':'席位已重置，请重新入座。');
     room=data;offline=false;render();
   }catch(e){
     if(testing)notice(e.message);
@@ -224,11 +231,15 @@ function seats(v){
     v.phase==='lobby'?(i===0?'房主':'已入座'):v.order.includes(i)?'第 '+(v.order.indexOf(i)+1)+' 位':v.locked[i]?'已出拳':'等待出拳';
     return '<li class="'+(current?'onturn':'')+'"><em>'+String(idx+1).padStart(2,'0')+'</em><b>'+esc(player||'空席位')+(i===v.mine?'（我）':'')+'</b><span>'+status+'</span></li>';
   });
-  return '<div class="queue"><div class="boardtop"><h2>'+(inDraw?'抽签顺序':'参与成员')+'</h2><span>'+(inDraw?'已抽取 '+v.step:'已入座 '+v.players.length)+' / '+v.seats+'</span></div><ol>'+list.join('')+'</ol></div>';
+  const waiting=!testing&&v.players.length===v.seats&&(v.phase==='rps'||(v.phase==='draw'&&v.step===0));
+  const clear=waiting&&v.canClearSeats&&!offline?button('clearSeats','重置席位','seatClear'):'';
+  const hint=waiting&&!v.host&&v.canClearSeats===false?'<p class="seatHint">'+(v.mine>=0?
+    '房主可重置席位。房主离线超过 2 分钟后，你也能重置。':'席位已满。全部成员离线超过 2 分钟后，围观者可重置席位。')+'</p>':'';
+  return '<div class="queue"><div class="boardtop"><h2>'+(inDraw?'抽签顺序':'参与成员')+'</h2><div class="seatActions"><span>'+(inDraw?'已抽取 '+v.step:'已入座 '+v.players.length)+' / '+v.seats+'</span>'+clear+'</div></div>'+hint+'<ol>'+list.join('')+'</ol></div>';
 }
 function render(){
   const v=room,done=v.phase==='finished',idle=v.phase==='lobby';
-  const key=[v.revision,v.phase,v.round,v.bout,v.step,offline,watch].join(':');
+  const key=[v.revision,v.phase,v.round,v.bout,v.step,v.canClearSeats,offline,watch].join(':');
   if(key===renderKey)return;
   renderKey=key;
   const previous=$('#guest')?.value||'',editing=document.activeElement?.id==='guest';
@@ -241,7 +252,7 @@ function render(){
     (!done&&v.seats>1?seats(v):'')+
     '<div class="roomnote"><span>'+(v.mine<0?'围观中':v.host?'房主':'参与者')+' · 签池共 '+v.itemsCount+' 项'+(!done&&v.seats>1?' · 全部抽完后揭晓':'')+'</span>'+
       (idle&&v.mine>=0&&v.players.length>1?button('leave','退出席位','textBtn'):'')+
-      (v.host&&!testing&&v.seats>1&&(v.players.length>1||done)?button('reset','换人重开','textBtn'):'')+
+      (v.host&&!testing&&!v.canClearSeats&&v.seats>1&&(v.players.length>1||done)?button('reset','换人重开','textBtn'):'')+
       (v.host?'<a href="?new=1&reuse=1">编辑签池</a>':'')+'</div>';
   if($('#guest')){$('#guest').value=previous;if(editing)$('#guest').focus()}
 }
@@ -265,10 +276,20 @@ async function onPress(e){
     return;
   }
   if(a==='watch'||a==='unwatch'){watch=a==='watch';render();return}
-  if(a==='reset'){resetVersion={round:room.round,revision:room.revision};$('#restart').showModal();return}
   if(busy)return;
+  if(a==='reset'||a==='clearSeats'){
+    const clear=a==='clearSeats';
+    resetVersion={action:a,round:room.round,revision:room.revision};
+    $('#resetTitle').textContent=clear?'重置席位？':'换人重开？';
+    $('#restart .message').textContent=clear?
+      (room.host?'保留你的房主席位，清空其他席位':'房主已离线，将清空全部席位，下一位入座的成员成为房主')+
+      '。猜拳和抽签顺序将重置，保留当前签池和房间链接。':
+      '新一轮会补齐所有签项，只保留房主席位。请先保存需要的结果。';
+    $('#restart [data-act="confirm"]').textContent=clear?'确认重置':'换人重开';
+    $('#restart').showModal();return;
+  }
   target.disabled=true;
-  if(a==='confirm'){$('#restart').close();await act('reset',resetVersion)}
+  if(a==='confirm'){$('#restart').close();await act(resetVersion.action,resetVersion)}
   else if(a==='move')await act(a,{move:Number(target.dataset.value)});
   else await act(a);
   target.disabled=false;

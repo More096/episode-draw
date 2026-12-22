@@ -12,8 +12,8 @@ const problem=(!configured&&location.hostname.endsWith(".github.io"))?"尚未连
 const storageKey="film-lottery-seat:"+new URL("./",location.href).pathname+":"+api;
 
 type Draw={name:string;group:number;assessment:Assessment};
-type State={revision:number;round:number;now:number;online:number;phase:"lobby"|"rps"|"shaking"|"reveal"|"draw"|"spinning"|"finished";mine:number;canReset:boolean;players:string[];bout:number;contenders:number[];order:number[];locked:boolean[];moves:(number|null)[];message:string;step:number;results:Draw[];until:number;error?:string};
-type Modal="help"|"share"|"reset"|"detail"|null;
+type State={revision:number;round:number;now:number;online:number;phase:"lobby"|"rps"|"shaking"|"reveal"|"draw"|"spinning"|"finished";mine:number;canReset:boolean;canClearSeats?:boolean;players:string[];bout:number;contenders:number[];order:number[];locked:boolean[];moves:(number|null)[];message:string;step:number;results:Draw[];until:number;error?:string};
+type Modal="help"|"share"|"reset"|"clearSeats"|"detail"|null;
 const gestures=["石头","剪刀","布"];
 const bands=["8–18","19–29","30–40"];
 const letters=["A","B","C"];
@@ -68,6 +68,7 @@ function Page(){
   const [watch,setWatch]=useState(false);
   const [copied,setCopied]=useState(false);
   const snapshot=useRef<State|null>(null);
+  const confirmation=useRef<{round:number;revision:number}|null>(null);
   const seat=useRef("");
   const lastBeat=useRef(0);
   const input=useRef<HTMLInputElement>(null);
@@ -113,7 +114,9 @@ function Page(){
       if(prev&&(prev.revision>value.revision||(prev.revision===value.revision&&prev.now>value.now)))return;
       if(prev&&prev.round!==value.round){
         setModal(null);setSelected(null);setName("");setWatch(false);info("新一轮已开始，请重新入座。");
-      }else if(prev&&prev.phase!==value.phase){setModal(m=>m==="reset"?null:m)}
+      }else if(prev&&(prev.phase!==value.phase||prev.revision!==value.revision||prev.canClearSeats!==value.canClearSeats)){
+        setModal(m=>m==="reset"||m==="clearSeats"?null:m);
+      }
       if(value.mine>=0)setWatch(false);
       setOffline(false);snapshot.current=value;setRoom(value);
     }catch{
@@ -159,6 +162,13 @@ function Page(){
   const step=room?.step??0;
   const turn=room?.order[step]??-1;
   const order=room?.order??[];
+  const waitingForFirst=players.length===3&&(phase==="rps"||(phase==="draw"&&step===0));
+  const clearing=modal==="clearSeats";
+  function confirmRoomAction(action:"reset"|"clearSeats"){
+    if(!room)return;
+    confirmation.current={round:room.round,revision:room.revision};
+    setModal(action);
+  }
   const join=(e:FormEvent)=>{
     e.preventDefault();
     if(!name.trim()){input.current?.focus();info("先输入昵称，再加入抽签。");return}
@@ -234,8 +244,12 @@ function Page(){
       <section className={"board"+(full?" finalboard":"")} aria-label="抽签进度">
         <div className="boardtop">
           <h2>{full?<ClipboardList size={21}/>:<Users size={21}/>}{full?"分配结果与制作难度":drawPhase?"抽签顺序":"抽签席位"}</h2>
-          {full?<button onClick={copyResults}>{copied?<Check size={16}/>:<Copy size={16}/>}{copied?"已复制":"复制结果"}</button>:<div className="count">{drawPhase?"已抽取":"已入座"} <em>{drawPhase?step:players.length}</em> / 3</div>}
+          {full?<button onClick={copyResults}>{copied?<Check size={16}/>:<Copy size={16}/>}{copied?"已复制":"复制结果"}</button>:<div className="seatActions">
+            <div className="count">{drawPhase?"已抽取":"已入座"} <em>{drawPhase?step:players.length}</em> / 3</div>
+            {waitingForFirst&&room?.canClearSeats&&<button className="seatClear" disabled={busy||offline} onClick={()=>confirmRoomAction("clearSeats")}><RefreshCw size={15}/>重置席位</button>}
+          </div>}
         </div>
+        {waitingForFirst&&!isPlayer&&room?.canClearSeats===false&&<p className="seatHint">席位已满，入座成员可重置。全员离线超过 2 分钟后，围观者也能重置。</p>}
         <div className="cards">
           {[0,1,2].map(i=>{
             const idx=drawPhase||full?order[i]:i;
@@ -259,7 +273,7 @@ function Page(){
         </div>
         <div className="below">
           <span><LockKeyhole size={14}/>第 1–7 集已预留，不参与抽签</span>
-          {room?.canReset&&<button disabled={busy||offline||["spinning","shaking","reveal"].includes(phase)} onClick={()=>setModal("reset")}><RefreshCw size={15}/>重开本轮</button>}
+          {room?.canReset&&!room.canClearSeats&&<button disabled={busy||offline||["spinning","shaking","reveal"].includes(phase)} onClick={()=>confirmRoomAction("reset")}><RefreshCw size={15}/>重开本轮</button>}
         </div>
       </section>
     </main>
@@ -270,6 +284,7 @@ function Page(){
           <h3>三人入座，其他人围观</h3><p>第 1–7 集已预留。第 8–18、19–29、30–40 集各为一组，每位成员抽取 11 集。使用同一个链接，可输入昵称加入抽签，也可以直接围观。</p>
           <h3>猜拳定序</h3><p>三人到齐后分别暗选石头、剪刀或布，全部锁定后同时亮拳。三人出拳全同或各不相同则重赛。若一人胜出，该成员先抽；若一人落败，该成员最后抽。另两人继续猜拳，直到分出先后。</p>
           <h3>依次抽签，最后一起揭晓</h3><p>只有轮到的人可以点击抽取。每组只会抽中一次。第三签完成后，所有人同时查看分配结果与逐集制作难度。</p>
+          <h3>重置席位</h3><p>满员后、第一签抽取前，任一入座成员都能清空席位和猜拳顺序。三位成员都离线超过两分钟后，围观者也可重置。重置后用原链接重新入座。</p>
           <h3>保留席位</h3><p>每人使用独立的设备或浏览器，刷新后可继续。昵称会公开显示。第一位入座的成员可重开本轮，若其离线超过两分钟，其他已入座成员也能重开。</p>
         </div>
         <button className="gold fill" onClick={close}>知道了</button>
@@ -278,10 +293,10 @@ function Page(){
         <h2 id="dialog-title"><Share2 size={21}/>分享房间</h2>
         <ShareField icon={<Users size={19}/>} title="抽签与围观共用一个链接" sub="前三位点击「加入抽签」的成员入座，其他人可同步围观。请只把链接发给团队成员。" url={origin}/>
       </>}
-      {modal==="reset"&&<>
-        <h2 id="dialog-title">确定重开本轮？</h2>
-        <p className="message">这会清除当前席位、猜拳顺序和抽签结果。所有人都能用原链接重新入座。</p>
-        <div className="pair"><button className="share" onClick={close}>取消</button><button className="gold" onClick={()=>{close();void request("reset")}} disabled={busy||offline}>确认重开</button></div>
+      {(clearing||modal==="reset")&&<>
+        <h2 id="dialog-title">{clearing?"重置全部席位？":"确定重开本轮？"}</h2>
+        <p className="message">{clearing?"将清空 3 个席位、已选手势和抽签顺序。签池不变，所有人都能用原链接重新入座。":"这会清除当前席位、猜拳顺序和抽签结果。所有人都能用原链接重新入座。"}</p>
+        <div className="pair"><button className="share" onClick={close}>取消</button><button className="gold" onClick={()=>{close();void request(clearing?"clearSeats":"reset",confirmation.current!)}} disabled={busy||offline}>{clearing?"确认重置":"确认重开"}</button></div>
       </>}
       {modal==="detail"&&selected&&<>
         <h2 id="dialog-title"><BarChart3 size={23}/>{letters[selected.group]} 组 · 第 {bands[selected.group]} 集</h2>

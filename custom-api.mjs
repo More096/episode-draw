@@ -92,9 +92,12 @@ export async function handleLottery(request,db,publicOrigin,pagesOrigin,engine) 
       if (!row) return fail(404,'找不到房间，请核对邀请链接。');
       const state = JSON.parse(row.payload);
       const now = Date.now();
-      if (action === 'sync') return Response.json(engine.view(state,id,now),{headers});
-      try { engine.apply(state,id,body,now); }
-      catch (error) { return rejected(error); }
+      if (action === 'sync') {
+        if (!engine.touch?.(state,id,now)) return Response.json(engine.view(state,id,now),{headers});
+      } else {
+        try { engine.apply(state,id,body,now); }
+        catch (error) { return rejected(error); }
+      }
       const reply = Response.json(engine.view(state,id,now),{headers});
       const updated = await db.prepare('UPDATE lottery_rooms SET payload=?, version=version+1 WHERE code=? AND version=?')
         .bind(JSON.stringify(state),code,row.version).run();

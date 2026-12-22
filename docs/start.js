@@ -18,7 +18,7 @@
   };
   async function main(){
     if(q.has('room')||q.has('new')) {
-      await import('./desk.js?v=1');
+      await import('./desk.js?v=2');
       return;
     }
     if(q.get('practice')==='1'){
@@ -31,7 +31,7 @@
       window.inRehearsal=true;
       document.title='本机测试 · 剧本抽签';
     }
-    await load('./app.js?v=20261221d');
+    await load('./app.js?v=20261222a');
   }
   main().catch(fail);
 })();

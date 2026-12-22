@@ -28,12 +28,13 @@ export function createLotteryEngine() {
   function battle(bout, contenders, seats) {
     return {bout, contenders, moves:Array(seats).fill(null), flip:0, end:0, message:'', next:[]};
   }
-  function start(s) {
+  function start(s, now) {
     s.order = Array(s.seats).fill(-1);
     s.picks = [];
     s.until = 0;
     s.battle = null;
     if (s.players.length !== s.seats) return;
+    s.hostSeen = s.memberSeen = now;
     const all = s.players.map((_, i) => i);
     if (s.ordering === 'rps') s.battle = battle(1, all, s.seats);
     else s.order = Array.from({length:s.seats}, () => take(all));
@@ -52,7 +53,7 @@ export function createLotteryEngine() {
     const s = {title:line(config.title ?? '随机抽签', '标题', 80), items:list,
       seats, mode, ordering:kind, players:[{id, name:name(config.name)}], round:1,
       revision:1, pool:list.map((_, i)=>i)};
-    start(s);
+    start(s, now);
     return s;
   }
   // Derive a rematch on demand, including when all clients were disconnected at transition time.
@@ -68,6 +69,29 @@ export function createLotteryEngine() {
     if (b && now < b.end) return 'reveal';
     if (now < s.until) return 'spinning';
     return s.picks.length < s.seats ? 'draw' : 'finished';
+  }
+  // Only two timestamps are needed per full room. Old rooms get a grace period
+  // on first sync. Presence writes do not change the confirmation revision.
+  function touch(s, id, now) {
+    if (s.seats < 2 || s.players.length !== s.seats || s.picks.length) return false;
+    const mine = s.players.findIndex(p => p.id === id);
+    let changed = false;
+    if (s.hostSeen == null || (mine === 0 && now - s.hostSeen >= 10000)) {
+      s.hostSeen = now;
+      changed = true;
+    }
+    if (s.memberSeen == null || (mine >= 0 && now - s.memberSeen >= 10000)) {
+      s.memberSeen = now;
+      changed = true;
+    }
+    return changed;
+  }
+  function canClearSeats(s, mine, phase, now) {
+    if (s.seats < 2 || s.players.length !== s.seats || s.picks.length ||
+        (phase !== 'rps' && phase !== 'draw')) return false;
+    if (mine === 0) return true;
+    const last = mine > 0 ? s.hostSeen : Math.max(s.hostSeen, s.memberSeen);
+    return now - last > 120000;
   }
   function decide(s, b, now) {
     const kinds = [...new Set(b.contenders.map(i => b.moves[i]))];
@@ -99,7 +123,7 @@ export function createLotteryEngine() {
       const nick = name(body.name);
       check(!s.players.some(p => p.name.toLowerCase() === nick.toLowerCase()), '这个昵称已有人使用。');
       s.players.push({id, name:nick});
-      if (s.players.length === s.seats) start(s);
+      if (s.players.length === s.seats) start(s, now);
     } else if (action === 'leave') {
       check(mine >= 0 && phase === 'lobby', '当前不能退出席位。');
       check(s.players.length > 1, '你是唯一的房主，请等待其他人加入。');
@@ -110,12 +134,19 @@ export function createLotteryEngine() {
       b.moves[mine] = body.move;
       if (b.contenders.every(i => b.moves[i] !== null)) decide(s, b, now);
       s.battle = b;
+      touch(s, id, now);
     } else if (action === 'draw') {
       const step = s.picks.length;
       check(phase === 'draw' && mine >= 0 && mine === s.order[step] && body.step === step, '当前不能抽签，请核对顺序。');
       const count = s.mode === 'single' ? 1 : Math.ceil(s.pool.length / (s.seats - step));
       s.picks.push(Array.from({length:count}, () => take(s.pool)));
       s.until = now + 1600;
+    } else if (action === 'clearSeats') {
+      check(body.revision === s.revision, '进度已更新，请重新确认。');
+      check(canClearSeats(s, mine, phase, now), '现在不能重置席位，请查看最新进度。');
+      s.players = mine === 0 ? s.players.slice(0,1) : [];
+      s.round++;
+      start(s, now);
     } else {
       check(mine === 0, '只有房主可以执行此操作。');
       if (action === 'reset') {
@@ -127,7 +158,7 @@ export function createLotteryEngine() {
       }
       if (action !== 'continue') s.pool = s.items.map((_, i) => i);
       s.round++;
-      start(s);
+      start(s, now);
     }
     s.revision++;
     return s;
@@ -142,6 +173,7 @@ export function createLotteryEngine() {
     return {
       title:s.title, itemsCount:s.items.length, seats:s.seats, mode:s.mode, ordering:s.ordering,
       players:s.players.map(p => p.name), mine, host:mine === 0,
+      canClearSeats:canClearSeats(s, mine, phase, now),
       round:s.round, revision:s.revision, phase,
       order:s.order.map(i => hidden && b.contenders.includes(i) ? -1 : i),
       contenders:b ? b.contenders.slice() : [], locked:moves.map(m => m !== null),
@@ -153,5 +185,5 @@ export function createLotteryEngine() {
       until:hidden ? b.flip : show ? b.end : phase === 'spinning' ? s.until : 0
     };
   }
-  return {create, apply, view};
+  return {create, apply, view, touch};
 }
