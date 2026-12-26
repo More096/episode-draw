@@ -18,7 +18,7 @@
   };
   async function main(){
     if(q.has('room')||q.has('new')||(!q.has('legacy')&&q.get('practice')!=='1')) {
-      await load('./portal.js?v=4');
+      await load('./portal.js?v=5');
       return;
     }
     document.title='历史项目 · 集数抽签室';

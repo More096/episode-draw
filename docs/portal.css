@@ -137,6 +137,23 @@
 .episodeTrack b:nth-of-type(4n+3),.groupList li:nth-of-type(4n+3){--hue:#73d4c2}
 .episodeTrack b:nth-of-type(4n+4),.groupList li:nth-of-type(4n+4){--hue:#bda5ff}
 .episodeTrack b{background:var(--hue)}
+.poolRule{display:flex;align-items:flex-start;gap:12px;margin:18px 0 16px;padding:15px;border:1px solid #465575;background:linear-gradient(105deg,#142b47,#101f36);border-radius:13px}
+.poolRule svg{margin-top:2px;color:#ffda94}
+.poolRule strong{font-size:16px;color:#ffdfaa;font-weight:600}
+.poolRule p{font-size:13px;color:#b8cce7;line-height:1.65;margin-top:5px}
+.episodePool h3{font-size:14px;font-weight:550;color:#c5d6ed;margin:0 0 10px}
+.episodeNumbers{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:6px;font-variant-numeric:tabular-nums}
+.episodePool .episodeNumbers{max-height:194px;overflow:auto;scrollbar-width:thin;padding-bottom:4px}
+.episodeNumbers span,.allocations .episodeNumbers span{display:grid;place-items:center;min-height:32px;background:#1a3150;color:#d5e7ff;border:1px solid #2e496a;border-radius:8px;font-size:14px;font-weight:550}
+.allocations.byEpisode{grid-template-columns:1fr}
+.byEpisode .episodeNumbers{margin:12px 0 6px}
+.byEpisode .myGroup .episodeNumbers span{background:#483822;border-color:#8b6b3b;color:#ffe4b2}
+@media(max-width:420px){
+ .allocationModes:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
+ .poolRule{padding:12px;gap:8px}
+ .poolRule strong{font-size:14px}
+ .episodePool .planTotal{flex-wrap:wrap;gap:6px}
+}
 .groupList{list-style:none;padding:0;margin:16px 0 6px;max-height:300px;overflow-y:auto;scrollbar-width:thin;border-top:1px solid var(--hair)}
 .groupList li{padding:12px 4px;gap:16px;border-bottom:1px solid var(--hair)}
 .groupList li>b{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;font:650 17px/1 Arial,sans-serif;color:var(--hue);background:color-mix(in srgb,var(--hue) 12%,transparent)}

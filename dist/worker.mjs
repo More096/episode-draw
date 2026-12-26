@@ -500,6 +500,7 @@ function checkRange(total, first, last, seats) {
 }
 function autoEnds(id, total, first, last, seats, method) {
 	checkRange(total, first, last, seats);
+	if (method === "random") return [];
 	const count = last - first + 1;
 	if (method === "equal") {
 		const size = Math.floor(count / seats);
@@ -558,6 +559,17 @@ function validatedPlan(raw, seats) {
 	const { id, total, first, last, ends, method } = raw;
 	checkRange(total, first, last, seats);
 	ensure(typeof id === "string" && (id === "new" || Object.hasOwn(catalog, id) && catalog[id].total === total), "剧本与集数不匹配。");
+	if (method === "random") {
+		ensure(ends === void 0 || Array.isArray(ends) && !ends.length, "随机抽集无需预先分段。");
+		return {
+			id,
+			total,
+			first,
+			last,
+			method,
+			ends: []
+		};
+	}
 	ensure([
 		"manual",
 		"equal",
@@ -584,6 +596,16 @@ function materialize(config) {
 	const script = validatedPlan(config.script, config.seats);
 	const title = catalog[script.id]?.title ?? config.title;
 	ensure(typeof title === "string" && title.trim(), "请填写剧名。");
+	if (script.method === "random") {
+		const items = Array.from({ length: script.last - script.first + 1 }, (_, i) => episodeRange(script.first + i, script.first + i));
+		return {
+			...config,
+			script,
+			title,
+			mode: "split",
+			items
+		};
+	}
 	return {
 		...config,
 		script,
@@ -765,7 +787,9 @@ function createLotteryEngine() {
 			const step = s.picks.length;
 			check(phase === "draw" && mine >= 0 && mine === s.order[step] && body.step === step, "当前不能抽签，请核对顺序。");
 			const count = s.mode === "single" ? 1 : Math.ceil(s.pool.length / (s.seats - step));
-			s.picks.push(Array.from({ length: count }, () => take(s.pool)));
+			const picked = Array.from({ length: count }, () => take(s.pool));
+			if (s.script?.method === "random") picked.sort((a, b) => a - b);
+			s.picks.push(picked);
 			s.until = now + 1600;
 		} else if (action === "clearSeats") {
 			check(body.revision === s.revision, "进度已更新，请重新确认。");
@@ -824,7 +848,8 @@ function createLotteryEngine() {
 			step,
 			results: phase === "finished" ? s.picks.map((ids, i) => ({
 				name: s.players[s.order[i]].name,
-				items: ids.map((n) => s.items[n])
+				items: ids.map((n) => s.items[n]),
+				...s.script?.method === "random" ? { episodes: ids.map((n) => s.script.first + n) } : {}
 			})) : [],
 			left: s.pool.length,
 			now,

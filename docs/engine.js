@@ -154,7 +154,9 @@ export function createLotteryEngine() {
       const step = s.picks.length;
       check(phase === 'draw' && mine >= 0 && mine === s.order[step] && body.step === step, '当前不能抽签，请核对顺序。');
       const count = s.mode === 'single' ? 1 : Math.ceil(s.pool.length / (s.seats - step));
-      s.picks.push(Array.from({length:count}, () => take(s.pool)));
+      const picked=Array.from({length:count}, () => take(s.pool));
+      if(s.script?.method==='random')picked.sort((a,b)=>a-b);
+      s.picks.push(picked);
       s.until = now + 1600;
     } else if (action === 'clearSeats') {
       check(body.revision === s.revision, '进度已更新，请重新确认。');
@@ -198,7 +200,8 @@ export function createLotteryEngine() {
       moves:moves.map((m,i) => show || i === mine ? m : null), message:show ? b.message : '',
       bout:b?.bout ?? 0, step,
       results:phase === 'finished' ? s.picks.map((ids,i) =>
-        ({name:s.players[s.order[i]].name, items:ids.map(n => s.items[n])})) : [],
+        ({name:s.players[s.order[i]].name, items:ids.map(n => s.items[n]),
+          ...(s.script?.method==='random'?{episodes:ids.map(n=>s.script.first+n)}:{})})) : [],
       left:s.pool.length, now,
       until:hidden ? b.flip : show ? b.end : phase === 'spinning' ? s.until : 0
     };

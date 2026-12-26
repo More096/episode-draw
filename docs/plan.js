@@ -13,6 +13,8 @@ export function checkRange(total,first,last,seats){
 
 export function autoEnds(id,total,first,last,seats,method){
   checkRange(total,first,last,seats);
+  // Individual episodes have no group boundaries before people draw.
+  if(method==='random')return [];
   const count=last-first+1;
   if(method==='equal'){
     const size=Math.floor(count/seats);
@@ -67,6 +69,10 @@ export function validatedPlan(raw,seats){
   const {id,total,first,last,ends,method}=raw;
   checkRange(total,first,last,seats);
   ensure(typeof id==='string'&&(id==='new'||Object.hasOwn(catalog,id)&&catalog[id].total===total),'剧本与集数不匹配。');
+  if(method==='random'){
+    ensure(ends===undefined||Array.isArray(ends)&&!ends.length,'随机抽集无需预先分段。');
+    return {id,total,first,last,method,ends:[]};
+  }
   ensure(['manual','equal','cues'].includes(method),'请选择分组方式。');
   ensure(Array.isArray(ends)&&ends.length===seats&&ends.at(-1)===last,'每人一组，最后一组需分到第 '+last+' 集。');
   const expected=method==='manual'?null:autoEnds(id,total,first,last,seats,method);
@@ -82,7 +88,24 @@ export function materialize(config){
   const script=validatedPlan(config.script,config.seats);
   const title=catalog[script.id]?.title??config.title;
   ensure(typeof title==='string'&&title.trim(),'请填写剧名。');
+  if(script.method==='random'){
+    const items=Array.from({length:script.last-script.first+1},(_,i)=>episodeRange(script.first+i,script.first+i));
+    return {...config,script,title,mode:'split',items};
+  }
   return {...config,script,title,mode:'single',items:groupsFor(script).map(g=>g.label)};
+}
+export function randomQuota({first,last},seats){
+  const count=last-first+1,base=Math.floor(count/seats),extra=count%seats;
+  const label=extra?(extra===1?'第一位抽 ':'前 '+extra+' 人各抽 ')+(base+1)+' 集，'+
+    (seats-extra===1?'最后一位抽 ':'其余每人抽 ')+base+' 集':'每人抽 '+base+' 集';
+  return {count,base,extra,label};
+}
+export function randomGroup(plan,numbers){
+  const stats=catalog[plan.id]?.stats;
+  const label='第 '+numbers.join('、')+' 集';
+  return {numbers,label,size:numbers.length,
+    scenes:stats&&numbers.reduce((sum,n)=>sum+stats[n-1][0],0),
+    cues:stats&&numbers.reduce((sum,n)=>sum+stats[n-1][1],0)};
 }
 export function allocationSummary(plan){
   const {first,last,total}=plan;
