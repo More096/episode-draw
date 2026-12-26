@@ -1,3 +1,5 @@
+import {materialize} from './plan.js';
+
 export function createLotteryEngine() {
   function check(ok, message) {
     if (!ok) throw new Error(message);
@@ -41,6 +43,7 @@ export function createLotteryEngine() {
   }
   function create(id, config, now) {
     check(typeof id === 'string' && id && config, '无法创建房间，请重新进入。');
+    if (Object.hasOwn(config,'script')) config=materialize(config);
     const {items, seats, mode, ordering} = config;
     check(Array.isArray(items) && items.length > 0 && items.length <= 500, '请填写 1 至 500 个签项。');
     const list = Array.from(items, (item, i) => line(item, '第 ' + (i+1) + ' 个签项', 80));
@@ -53,6 +56,7 @@ export function createLotteryEngine() {
     const s = {title:line(config.title ?? '随机抽签', '标题', 80), items:list,
       seats, mode, ordering:kind, players:[{id, name:name(config.name)}], round:1,
       revision:1, pool:list.map((_, i)=>i)};
+    if (config.script) s.script=config.script;
     start(s, now);
     return s;
   }
@@ -89,7 +93,7 @@ export function createLotteryEngine() {
   function canClearSeats(s, mine, phase, now) {
     if (s.seats < 2 || s.players.length !== s.seats || s.picks.length ||
         (phase !== 'rps' && phase !== 'draw')) return false;
-    if (mine === 0) return true;
+    if (mine === 0 || (s.script && mine >= 0)) return true;
     const last = mine > 0 ? s.hostSeen : Math.max(s.hostSeen, s.memberSeen);
     return now - last > 120000;
   }
@@ -144,14 +148,14 @@ export function createLotteryEngine() {
     } else if (action === 'clearSeats') {
       check(body.revision === s.revision, '进度已更新，请重新确认。');
       check(canClearSeats(s, mine, phase, now), '现在不能重置席位，请查看最新进度。');
-      s.players = mine === 0 ? s.players.slice(0,1) : [];
+      s.players = mine === 0 && !s.script ? s.players.slice(0,1) : [];
       s.round++;
       start(s, now);
     } else {
       check(mine === 0, '只有房主可以执行此操作。');
       if (action === 'reset') {
         check(body.revision === s.revision, '进度已更新，请重新确认。');
-        s.players = s.players.slice(0,1);
+        s.players = s.script && s.seats>1 ? [] : s.players.slice(0,1);
       } else {
         check(phase === 'finished' && (action === 'again' || action === 'continue'), '请等待本轮结束。');
         if (action === 'continue') check(s.mode === 'single' && s.pool.length >= s.seats, '剩余签项不足以再抽一轮。');
@@ -171,6 +175,7 @@ export function createLotteryEngine() {
     const step = s.picks.length - Number(phase === 'spinning');
     const moves = b ? b.moves : Array(s.seats).fill(null);
     return {
+      ...(s.script ? {script:s.script} : {}),
       title:s.title, itemsCount:s.items.length, seats:s.seats, mode:s.mode, ordering:s.ordering,
       players:s.players.map(p => p.name), mine, host:mine === 0,
       canClearSeats:canClearSeats(s, mine, phase, now),

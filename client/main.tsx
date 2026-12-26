@@ -131,7 +131,7 @@ function Page(){
     let mounted=true;
     let timer:ReturnType<typeof setTimeout>;
     let running=false;
-    setOrigin(new URL("./",location.href).href);
+    setOrigin(new URL("?legacy=1",location.href).href);
     if(problem)return;
     const sync=async()=>{
       if(!mounted||running)return;
@@ -192,7 +192,7 @@ function Page(){
       </div>
     </div></header>
     <nav className="modebar" aria-label="抽签方式">{window.inRehearsal?<><b>本机测试 · 不影响正式房间</b><a href="./">退出测试</a></>:<>
-      <b>剧本抽签</b><a href="?new=1">自定义抽签</a>
+      <a href="./">首页</a><a href="?scripts=1">剧本分配</a><b>历史项目</b>
       {(isPlayer?players[mine]:name)==="shyhs"&&<button type="button" onClick={()=>window.startRehearsal("shyhs")}>测试</button>}
     </>}</nav>
     <main>

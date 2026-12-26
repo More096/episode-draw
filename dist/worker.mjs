@@ -388,6 +388,211 @@ async function route(request, db, publicOrigin, pagesOrigin = "") {
 	}
 }
 //#endregion
+//#region docs/catalog.js
+const catalog = {
+	"52": {
+		"id": "52",
+		"title": "Claimed by the Mountain King",
+		"total": 40,
+		"stats": [
+			[3, 46],
+			[1, 41],
+			[3, 45],
+			[1, 30],
+			[2, 68],
+			[2, 23],
+			[2, 31],
+			[1, 17],
+			[2, 37],
+			[1, 19],
+			[2, 35],
+			[1, 11],
+			[2, 30],
+			[1, 18],
+			[2, 31],
+			[2, 34],
+			[2, 29],
+			[2, 31],
+			[2, 32],
+			[2, 30],
+			[1, 19],
+			[1, 17],
+			[2, 36],
+			[2, 21],
+			[2, 33],
+			[1, 32],
+			[1, 24],
+			[2, 30],
+			[2, 32],
+			[2, 36],
+			[2, 22],
+			[1, 12],
+			[2, 38],
+			[2, 33],
+			[2, 31],
+			[2, 37],
+			[2, 34],
+			[2, 32],
+			[2, 29],
+			[2, 32]
+		]
+	},
+	"56": {
+		"id": "56",
+		"title": "Bound by His Grip",
+		"total": 40,
+		"stats": [
+			[3, 62],
+			[3, 50],
+			[2, 50],
+			[1, 60],
+			[4, 65],
+			[3, 29],
+			[2, 20],
+			[2, 28],
+			[2, 26],
+			[2, 25],
+			[3, 40],
+			[3, 29],
+			[3, 44],
+			[1, 12],
+			[3, 36],
+			[3, 22],
+			[2, 26],
+			[2, 30],
+			[2, 23],
+			[2, 20],
+			[2, 31],
+			[3, 39],
+			[3, 36],
+			[1, 13],
+			[3, 38],
+			[2, 24],
+			[3, 34],
+			[2, 29],
+			[3, 38],
+			[2, 27],
+			[2, 28],
+			[2, 25],
+			[3, 34],
+			[2, 23],
+			[3, 39],
+			[2, 31],
+			[3, 30],
+			[2, 29],
+			[1, 19],
+			[3, 28]
+		]
+	}
+};
+//#endregion
+//#region docs/plan.js
+const valid = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
+const ensure = (condition, reason) => {
+	if (!condition) throw new Error(reason);
+};
+function checkRange(total, first, last, seats) {
+	ensure(valid(total, 1, 500), "全剧集数应为 1 至 500 的整数。");
+	ensure(valid(first, 1, total), "请检查预留集数，至少留出 1 集参与分配。");
+	ensure(valid(last, first, total), "结束集应在第 " + first + " 至 " + total + " 集之间。");
+	ensure(valid(seats, 1, 30), "分配人数应为 1 至 30 的整数。");
+	ensure(seats <= last - first + 1, "参与分配的集数少于人数，请减少人数或扩大范围。");
+}
+function autoEnds(id, total, first, last, seats, method) {
+	checkRange(total, first, last, seats);
+	const count = last - first + 1;
+	if (method === "equal") {
+		const size = Math.floor(count / seats);
+		return Array.from({ length: seats }, (_, i) => first - 1 + (i + 1) * size + Math.min(i + 1, count % seats));
+	}
+	const info = catalog[id];
+	ensure(method === "cues" && info?.stats && info.total === total, "该剧本没有可用的分集统计。");
+	const sum = [0];
+	for (const [, n] of info.stats.slice(first - 1, last)) sum.push(sum.at(-1) + n);
+	const mean = sum[count] / seats;
+	let costs = Array(count + 1).fill(Infinity);
+	costs[0] = 0;
+	const previous = [[]];
+	for (let k = 1; k <= seats; k++) {
+		const next = Array(count + 1).fill(Infinity);
+		previous[k] = [];
+		for (let stop = k; stop <= count - (seats - k); stop++) for (let j = k - 1; j < stop; j++) {
+			const score = costs[j] + (sum[stop] - sum[j] - mean) ** 2;
+			if (score < next[stop]) {
+				next[stop] = score;
+				previous[k][stop] = j;
+			}
+		}
+		costs = next;
+	}
+	const ends = [];
+	for (let k = seats, stop = count; k > 0; k--) {
+		ends.unshift(first - 1 + stop);
+		stop = previous[k][stop];
+	}
+	return ends;
+}
+const groupName = (i) => (i < 26 ? "" : "A") + String.fromCharCode(65 + i % 26) + " 组";
+const episodeRange = (a, b) => "第 " + a + (a === b ? "" : "–" + b) + " 集";
+function groupsFor({ id, first, ends }) {
+	const stats = catalog[id]?.stats;
+	return ends.map((end, i) => {
+		const start = i === 0 ? first : ends[i - 1] + 1;
+		const rows = stats?.slice(start - 1, end);
+		const name = groupName(i);
+		const range = episodeRange(start, end);
+		return {
+			start,
+			end,
+			name,
+			range,
+			label: name + " · " + range,
+			size: end - start + 1,
+			scenes: rows?.reduce((s, row) => s + row[0], 0),
+			cues: rows?.reduce((s, row) => s + row[1], 0)
+		};
+	});
+}
+function validatedPlan(raw, seats) {
+	ensure(raw && typeof raw === "object" && !Array.isArray(raw), "请重新选择剧本。");
+	const { id, total, first, last, ends, method } = raw;
+	checkRange(total, first, last, seats);
+	ensure(typeof id === "string" && (id === "new" || Object.hasOwn(catalog, id) && catalog[id].total === total), "剧本与集数不匹配。");
+	ensure([
+		"manual",
+		"equal",
+		"cues"
+	].includes(method), "请选择分组方式。");
+	ensure(Array.isArray(ends) && ends.length === seats && ends.at(-1) === last, "每人一组，最后一组需分到第 " + last + " 集。");
+	const expected = method === "manual" ? null : autoEnds(id, total, first, last, seats, method);
+	for (let i = 0; i < seats; i++) {
+		const min = i ? ends[i - 1] + 1 : first;
+		const max = last - seats + i + 1;
+		ensure(valid(ends[i], min, max), groupName(i) + "的结束集应在第 " + min + " 至 " + max + " 集之间。");
+		ensure(!expected || ends[i] === expected[i], "自动分组有变化，请重新核对。");
+	}
+	return {
+		id,
+		total,
+		first,
+		last,
+		method,
+		ends: [...ends]
+	};
+}
+function materialize(config) {
+	const script = validatedPlan(config.script, config.seats);
+	const title = catalog[script.id]?.title ?? config.title;
+	ensure(typeof title === "string" && title.trim(), "请填写剧名。");
+	return {
+		...config,
+		script,
+		title,
+		mode: "single",
+		items: groupsFor(script).map((g) => g.label)
+	};
+}
+//#endregion
 //#region docs/engine.js
 function createLotteryEngine() {
 	function check(ok, message) {
@@ -440,6 +645,7 @@ function createLotteryEngine() {
 	}
 	function create(id, config, now) {
 		check(typeof id === "string" && id && config, "无法创建房间，请重新进入。");
+		if (Object.hasOwn(config, "script")) config = materialize(config);
 		const { items, seats, mode, ordering } = config;
 		check(Array.isArray(items) && items.length > 0 && items.length <= 500, "请填写 1 至 500 个签项。");
 		const list = Array.from(items, (item, i) => line(item, "第 " + (i + 1) + " 个签项", 80));
@@ -462,6 +668,7 @@ function createLotteryEngine() {
 			revision: 1,
 			pool: list.map((_, i) => i)
 		};
+		if (config.script) s.script = config.script;
 		start(s, now);
 		return s;
 	}
@@ -494,7 +701,7 @@ function createLotteryEngine() {
 	}
 	function canClearSeats(s, mine, phase, now) {
 		if (s.seats < 2 || s.players.length !== s.seats || s.picks.length || phase !== "rps" && phase !== "draw") return false;
-		if (mine === 0) return true;
+		if (mine === 0 || s.script && mine >= 0) return true;
 		return now - (mine > 0 ? s.hostSeen : Math.max(s.hostSeen, s.memberSeen)) > 12e4;
 	}
 	function decide(s, b, now) {
@@ -553,14 +760,14 @@ function createLotteryEngine() {
 		} else if (action === "clearSeats") {
 			check(body.revision === s.revision, "进度已更新，请重新确认。");
 			check(canClearSeats(s, mine, phase, now), "现在不能重置席位，请查看最新进度。");
-			s.players = mine === 0 ? s.players.slice(0, 1) : [];
+			s.players = mine === 0 && !s.script ? s.players.slice(0, 1) : [];
 			s.round++;
 			start(s, now);
 		} else {
 			check(mine === 0, "只有房主可以执行此操作。");
 			if (action === "reset") {
 				check(body.revision === s.revision, "进度已更新，请重新确认。");
-				s.players = s.players.slice(0, 1);
+				s.players = s.script && s.seats > 1 ? [] : s.players.slice(0, 1);
 			} else {
 				check(phase === "finished" && (action === "again" || action === "continue"), "请等待本轮结束。");
 				if (action === "continue") check(s.mode === "single" && s.pool.length >= s.seats, "剩余签项不足以再抽一轮。");
@@ -580,6 +787,7 @@ function createLotteryEngine() {
 		const step = s.picks.length - Number(phase === "spinning");
 		const moves = b ? b.moves : Array(s.seats).fill(null);
 		return {
+			...s.script ? { script: s.script } : {},
 			title: s.title,
 			itemsCount: s.items.length,
 			seats: s.seats,
@@ -643,7 +851,7 @@ async function readLotteryBody(request) {
 	if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid body");
 	return body;
 }
-async function handleLottery(request, db, publicOrigin, pagesOrigin, engine) {
+async function handleLottery(request, db, publicOrigin, pagesOrigin, engine, saveScriptRoom) {
 	const headers = new Headers({
 		"Vary": "Origin",
 		"Cache-Control": "private, no-store",
@@ -703,8 +911,12 @@ async function handleLottery(request, db, publicOrigin, pagesOrigin, engine) {
 			} catch (error) {
 				return rejected(error);
 			}
-			const reply = Response.json(engine.view(state, id, now), { headers });
-			return (await db.prepare("INSERT OR IGNORE INTO lottery_rooms(code, version, payload) VALUES (?, 1, ?)").bind(code, JSON.stringify(state)).run()).meta.changes ? reply : fail(409, "房间已创建，请打开原房间链接或重新创建。");
+			const insert = db.prepare("INSERT OR IGNORE INTO lottery_rooms(code, version, payload) VALUES (?, 1, ?)").bind(code, JSON.stringify(state));
+			const inserted = saveScriptRoom && state.script?.id === "new" ? await saveScriptRoom(db, insert, state, body.config.cover) : await insert.run();
+			if (!inserted.meta.changes) return fail(409, "房间已创建，请打开原房间链接或重新创建。");
+			const view = engine.view(state, id, now);
+			if (inserted.projectNo) view.projectNo = inserted.projectNo;
+			return Response.json(view, { headers });
 		}
 		for (let attempt = 0; attempt < 32; attempt++) {
 			const row = await db.prepare("SELECT version,payload FROM lottery_rooms WHERE code=?").bind(code).first();

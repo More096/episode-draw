@@ -14,5 +14,5 @@ export function openDatabase(path){
     try{const value=fn(); db.exec('COMMIT');return value;}
     catch(err){db.exec('ROLLBACK');throw err}
   };
-  return {...storage(exec,transact),close:()=>db.close()};
+  return {...storage(exec,transact),transaction:transact,close:()=>db.close()};
 }

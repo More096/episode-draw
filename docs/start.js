@@ -17,10 +17,11 @@
     } catch { alert('请允许浏览器保存本次测试状态。'); }
   };
   async function main(){
-    if(q.has('room')||q.has('new')) {
-      await import('./desk.js?v=2');
+    if(q.has('room')||q.has('new')||(!q.has('legacy')&&q.get('practice')!=='1')) {
+      await load('./portal.js?v=3');
       return;
     }
+    document.title='历史项目 · 集数抽签室';
     if(q.get('practice')==='1'){
       const key='drama:rehearsal-once';
       let nick;
@@ -31,7 +32,7 @@
       window.inRehearsal=true;
       document.title='本机测试 · 剧本抽签';
     }
-    await load('./app.js?v=20261222a');
+    await load('./app.js?v=20261226');
   }
   main().catch(fail);
 })();

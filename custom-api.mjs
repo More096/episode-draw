@@ -25,7 +25,7 @@ async function readLotteryBody(request) {
   return body;
 }
 
-export async function handleLottery(request,db,publicOrigin,pagesOrigin,engine) {
+export async function handleLottery(request,db,publicOrigin,pagesOrigin,engine,saveScriptRoom) {
   const headers = new Headers({
     'Vary':'Origin', 'Cache-Control':'private, no-store',
     'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff'
@@ -80,10 +80,15 @@ export async function handleLottery(request,db,publicOrigin,pagesOrigin,engine) 
       let state;
       try { state = engine.create(id,body.config,now); }
       catch (error) { return rejected(error); }
-      const reply = Response.json(engine.view(state,id,now),{headers});
-      const inserted = await db.prepare('INSERT OR IGNORE INTO lottery_rooms(code, version, payload) VALUES (?, 1, ?)')
-        .bind(code,JSON.stringify(state)).run();
-      return inserted.meta.changes ? reply : fail(409,'房间已创建，请打开原房间链接或重新创建。');
+      const insert = db.prepare('INSERT OR IGNORE INTO lottery_rooms(code, version, payload) VALUES (?, 1, ?)')
+        .bind(code,JSON.stringify(state));
+      const inserted = saveScriptRoom && state.script?.id==='new'
+        ? await saveScriptRoom(db,insert,state,body.config.cover)
+        : await insert.run();
+      if(!inserted.meta.changes)return fail(409,'房间已创建，请打开原房间链接或重新创建。');
+      const view=engine.view(state,id,now);
+      if(inserted.projectNo)view.projectNo=inserted.projectNo;
+      return Response.json(view,{headers});
     }
     // A concurrent command may have won. Reapply to fresh state so engine checks
     // the original round, bout, step and actor before any further write.
