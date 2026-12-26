@@ -7,9 +7,10 @@ export function readRecent(){
   }catch{return []}
 }
 export function remember(code,room){
-  if(!codePattern.test(code)||!room||room.mine<0)return;
+  if(!codePattern.test(code)||!room||!(room.mine>=0||room.host))return;
   try{
     const row={code,title:room.title,script:room.script?.id||null,total:room.script?.total,time:Date.now()};
+    if(room.hostOnly&&room.host)row.hostOnly=true;
     const list=[row,...readRecent().filter(r=>r.code!==code)].slice(0,12);
     localStorage.setItem(key,JSON.stringify(list));
   }catch{}

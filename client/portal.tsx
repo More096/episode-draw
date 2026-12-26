@@ -5,7 +5,7 @@ import {Emblem,Poster} from "./art";
 import {Image as Picture,RotateCcw,ArchiveRestore,Save,Shuffle} from 'lucide-react';
 import {catalog} from "../docs/catalog.js";
 import {autoEnds,validatedPlan,groupsFor,groupName,allocationSummary} from "../docs/plan.js";
-import {openDesk,createRoom} from "../docs/desk.js";
+import {openDesk,createRoom,hostHint} from "../docs/desk.js";
 import {readRecent,roomDestination} from "../docs/history.js";
 import {shelf,loadProjects,relatedRooms} from "../docs/shelf.js";
 import {basics,covers,coverLabel,randomCover,projectLink,sameProject} from "../docs/projects.js";
@@ -36,10 +36,10 @@ function Modal({title,onClose,children,wide=false}){
 function HistoryList({only=null}){
   const items=only?relatedRooms(readRecent(),only):readRecent();
   return <div className="recent">
-    {items.length===0?<p>这个浏览器暂时没有入座记录。</p>:items.map(r=><a key={r.code} href={'?room='+r.code}>
-      {r.script?<Film/>:<Tickets/>}<div><b>{r.title}</b><small>{r.script?'剧本分配':'自定义抽签'}　{new Date(r.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}　#{r.code.slice(-6)}</small></div><ChevronRight size={18}/>
+    {items.length===0?<p>这个浏览器暂时没有参与或主持的房间。</p>:items.map(r=><a key={r.code} href={'?room='+r.code}>
+      {r.script?<Film/>:<Tickets/>}<div><b>{r.title}</b><small>{r.hostOnly?'我主持 · ':''}{r.script?'剧本分配':'自定义抽签'}　{new Date(r.time).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}　#{r.code.slice(-6)}</small></div><ChevronRight size={18}/>
     </a>)}
-    <p>只保留本浏览器最近入座的 12 个房间。换设备后，请使用房间邀请链接。</p>
+    <p>保留本浏览器最近参与或主持的 12 个房间。请用原浏览器恢复自己的身份。</p>
   </div>
 }
 function Help(){
@@ -47,7 +47,8 @@ function Help(){
     <h3>分配剧本</h3><p>选剧本，设置人数和参与分配的集数。每人抽一组连续的集数。可按集数均分、按动作提示段数均衡，或手动调整分界。</p>
     <h3>添加自己的剧本</h3><p>点「其他剧本」，填好剧名和集数就能保存。直接创建分配房间也会保存。相同剧名和集数共用一张卡片，你可以更换封面，或将卡片移至历史项目。模拟测试不会新建卡片。</p>
     <h3>自定义抽签</h3><p>一行一个签项，可抽人名、任务或奖品。选择每人一签或均分全部。</p>
-    <h3>加入与揭晓</h3><p>创建者自动入座。其他人用同一个房间链接加入或围观。两三人可以猜拳定序，抽完后统一揭晓。重开前请先复制结果。</p>
+    <h3>房主模式</h3><p>默认创建者也抽签。建房时开启「房主模式」，你就只负责主持，不占名额。比如另有 3 人抽签，人数填 3。重开后你仍是房主。</p>
+    <h3>加入与揭晓</h3><p>其他人用同一个房间链接加入或围观。两三人可以猜拳定序，抽完后统一揭晓。重开前请先复制结果。</p>
     {onDevice&&<p className="localNote">本机预览仅供这台电脑使用。请用不同浏览器模拟不同成员，同一浏览器的标签页共用席位。</p>}
   </div>
 }
@@ -208,6 +209,7 @@ function Config({project,saved,rows}){
   const [cover,setCover]=useState(()=>saved?.cover||cached?.cover||randomCover(rows));
   const [choosing,setChoosing]=useState(false);
   const [who,setWho]=useState(draft?.name||'');
+  const [hostOnly,setHostOnly]=useState(cached?.hostOnly===true);
   const [count,setCount]=useState(String(preset?.total||draft?.plan.total||40));
   const [until,setUntil]=useState(String(draft?.plan.last||count));
   const [skip,setSkip]=useState(String((draft?.plan.first||1)-1));
@@ -270,10 +272,10 @@ function Config({project,saved,rows}){
     if(!who.trim()){setError('请输入你的昵称。');document.getElementById('scriptName')?.focus();return}
     setCreating(true);setError('');
     try{
-      await createRoom({title,name:who,script:plan,seats,ordering,...(other?{cover:shownCover}:{})},testing,()=>{
+      await createRoom({title,name:who,script:plan,seats,ordering,hostOnly,...(other?{cover:shownCover}:{})},testing,()=>{
         try{
           if(fresh&&!testing)sessionStorage.removeItem(draftKey);
-          else sessionStorage.setItem(draftKey,JSON.stringify({title,name:who,plan,seats,order,cover:shownCover}));
+          else sessionStorage.setItem(draftKey,JSON.stringify({title,name:who,plan,seats,order,hostOnly,cover:shownCover}));
         }catch{}
         app!.unmount();
       });
@@ -307,9 +309,13 @@ function Config({project,saved,rows}){
           {error&&!creating&&<p className="portError saveIssue" role="alert">{error}</p>}
         </>}
         <div className="fieldRow">
-          <label>你的昵称<input className="portInput" type="text" id="scriptName" value={who} onChange={e=>setWho(e.target.value)} maxLength={12} autoComplete="off" placeholder="创建后自动入座"/></label>
+          <label>你的昵称<input className="portInput" type="text" id="scriptName" value={who} onChange={e=>setWho(e.target.value)} maxLength={12} autoComplete="off" placeholder={hostOnly?'输入房主昵称':'创建后自动入座'}/></label>
           <Numeric label="分配人数" suffix="人" min={1} max={30} value={qty} set={update(v=>{setManualSeats(true);setQty(v)})} stepper/>
         </div>
+        <label className="hostMode">
+          <span>房主模式<small id="hostHint" aria-live="polite">{hostHint(hostOnly,seats)}</small></span>
+          <input type="checkbox" role="switch" aria-label="房主模式" aria-describedby="hostHint" checked={hostOnly} onChange={e=>setHostOnly(e.target.checked)}/>
+        </label>
         <div className="fieldRow">
           <Numeric label="开头预留" value={skip} set={update(setSkip)} min={0} max={total-1}/>
           <Numeric label="分配到第几集" min={1} max={total} value={until} set={update(setUntil)}/>
@@ -357,7 +363,7 @@ function Config({project,saved,rows}){
         </>}
         <div className="createActions">
           {error&&!fresh&&<p className="portError" role="alert">{error}</p>}
-          <button type="submit" className="gold createScript" disabled={!plan||locked}>{creating?'正在建房…':'创建分配房间'} <ArrowRight size={19}/></button>
+          <button type="submit" className="gold createScript" disabled={!plan||locked}>{creating?'正在建房…':hostOnly?'创建房间并主持':'创建分配房间'} <ArrowRight size={19}/></button>
           {saved&&<button type="button" className="portGhost" onClick={saveProject} disabled={!plan||locked}><Save/>{saving?'保存中…':'保存分组设置'}</button>}
           {who==='shyhs'&&<button type="button" className="portGhost" onClick={()=>start(true)} disabled={!plan||locked}>本机测试 · 模拟成员</button>}
           <p>{onDevice?'本机预览，房间数据保存在本机。':'建房后复制邀请链接，其他人可加入或围观。'}</p>

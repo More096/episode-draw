@@ -646,6 +646,7 @@ function createLotteryEngine() {
 	function create(id, config, now) {
 		check(typeof id === "string" && id && config, "无法创建房间，请重新进入。");
 		if (Object.hasOwn(config, "script")) config = materialize(config);
+		check(config.hostOnly === void 0 || typeof config.hostOnly === "boolean", "请重新选择房主模式。");
 		const { items, seats, mode, ordering } = config;
 		check(Array.isArray(items) && items.length > 0 && items.length <= 500, "请填写 1 至 500 个签项。");
 		const list = Array.from(items, (item, i) => line(item, "第 " + (i + 1) + " 个签项", 80));
@@ -654,23 +655,28 @@ function createLotteryEngine() {
 		check(mode === "split" || mode === "single", "请选择抽签模式。");
 		const kind = seats === 2 || seats === 3 ? ordering ?? "random" : "random";
 		check(kind === "random" || kind === "rps", "请选择定序方式。");
+		const creator = {
+			id,
+			name: name(config.name)
+		};
 		const s = {
 			title: line(config.title ?? "随机抽签", "标题", 80),
 			items: list,
 			seats,
 			mode,
 			ordering: kind,
-			players: [{
-				id,
-				name: name(config.name)
-			}],
+			players: config.hostOnly ? [] : [creator],
 			round: 1,
 			revision: 1,
 			pool: list.map((_, i) => i)
 		};
+		if (config.hostOnly) s.organizer = creator;
 		if (config.script) s.script = config.script;
 		start(s, now);
 		return s;
+	}
+	function isHost(s, id) {
+		return s.organizer ? s.organizer.id === id : !!s.players.length && s.players[0].id === id;
 	}
 	function current(s, now) {
 		const b = s.battle;
@@ -686,10 +692,10 @@ function createLotteryEngine() {
 		return s.picks.length < s.seats ? "draw" : "finished";
 	}
 	function touch(s, id, now) {
-		if (s.seats < 2 || s.players.length !== s.seats || s.picks.length) return false;
+		if (!s.organizer && s.seats < 2 || s.players.length !== s.seats || s.picks.length) return false;
 		const mine = s.players.findIndex((p) => p.id === id);
 		let changed = false;
-		if (s.hostSeen == null || mine === 0 && now - s.hostSeen >= 1e4) {
+		if (s.hostSeen == null || isHost(s, id) && now - s.hostSeen >= 1e4) {
 			s.hostSeen = now;
 			changed = true;
 		}
@@ -699,10 +705,11 @@ function createLotteryEngine() {
 		}
 		return changed;
 	}
-	function canClearSeats(s, mine, phase, now) {
-		if (s.seats < 2 || s.players.length !== s.seats || s.picks.length || phase !== "rps" && phase !== "draw") return false;
-		if (mine === 0 || s.script && mine >= 0) return true;
-		return now - (mine > 0 ? s.hostSeen : Math.max(s.hostSeen, s.memberSeen)) > 12e4;
+	function canClearSeats(s, host, mine, phase, now) {
+		if (s.organizer && phase === "lobby") return host && s.players.length > 0;
+		if (!s.organizer && s.seats < 2 || s.players.length !== s.seats || s.picks.length || phase !== "rps" && phase !== "draw") return false;
+		if (host || !s.organizer && s.script && mine >= 0) return true;
+		return now - (mine >= 0 ? s.hostSeen : Math.max(s.hostSeen, s.memberSeen)) > 12e4;
 	}
 	function decide(s, b, now) {
 		const kinds = [...new Set(b.contenders.map((i) => b.moves[i]))];
@@ -726,10 +733,13 @@ function createLotteryEngine() {
 		check(typeof id === "string" && id && body && body.round === s.round, "轮次已更新，请同步后再试。");
 		const { action } = body;
 		const mine = s.players.findIndex((p) => p.id === id);
+		const host = isHost(s, id);
 		const b = current(s, now), phase = phaseOf(s, b, now);
 		if (action === "join") {
+			check(!s.organizer || !host, "你是本场房主，不参与抽签。");
 			check(phase === "lobby" && mine < 0, "席位已满或你已经入座。");
 			const nick = name(body.name);
+			check(s.organizer?.name.toLowerCase() !== nick.toLowerCase(), "这个昵称已由房主使用。");
 			check(!s.players.some((p) => p.name.toLowerCase() === nick.toLowerCase()), "这个昵称已有人使用。");
 			s.players.push({
 				id,
@@ -738,7 +748,7 @@ function createLotteryEngine() {
 			if (s.players.length === s.seats) start(s, now);
 		} else if (action === "leave") {
 			check(mine >= 0 && phase === "lobby", "当前不能退出席位。");
-			check(s.players.length > 1, "你是唯一的房主，请等待其他人加入。");
+			check(s.organizer || s.players.length > 1, "你是唯一的房主，请等待其他人加入。");
 			s.players.splice(mine, 1);
 		} else if (action === "move") {
 			check(phase === "rps" && body.bout === b.bout && b.contenders.includes(mine), "当前不需要你出拳。");
@@ -759,15 +769,15 @@ function createLotteryEngine() {
 			s.until = now + 1600;
 		} else if (action === "clearSeats") {
 			check(body.revision === s.revision, "进度已更新，请重新确认。");
-			check(canClearSeats(s, mine, phase, now), "现在不能重置席位，请查看最新进度。");
-			s.players = mine === 0 && !s.script ? s.players.slice(0, 1) : [];
+			check(canClearSeats(s, host, mine, phase, now), "现在不能重置席位，请查看最新进度。");
+			s.players = !s.organizer && host && !s.script ? s.players.slice(0, 1) : [];
 			s.round++;
 			start(s, now);
 		} else {
-			check(mine === 0, "只有房主可以执行此操作。");
+			check(host, "只有房主可以执行此操作。");
 			if (action === "reset") {
 				check(body.revision === s.revision, "进度已更新，请重新确认。");
-				s.players = s.script && s.seats > 1 ? [] : s.players.slice(0, 1);
+				s.players = s.organizer || s.script && s.seats > 1 ? [] : s.players.slice(0, 1);
 			} else {
 				check(phase === "finished" && (action === "again" || action === "continue"), "请等待本轮结束。");
 				if (action === "continue") check(s.mode === "single" && s.pool.length >= s.seats, "剩余签项不足以再抽一轮。");
@@ -781,6 +791,7 @@ function createLotteryEngine() {
 	}
 	function view(s, id, now) {
 		const mine = s.players.findIndex((p) => p.id === id);
+		const host = isHost(s, id);
 		const b = current(s, now), phase = phaseOf(s, b, now);
 		const show = phase === "reveal";
 		const hidden = phase === "shaking";
@@ -795,8 +806,12 @@ function createLotteryEngine() {
 			ordering: s.ordering,
 			players: s.players.map((p) => p.name),
 			mine,
-			host: mine === 0,
-			canClearSeats: canClearSeats(s, mine, phase, now),
+			host,
+			...s.organizer ? {
+				hostOnly: true,
+				hostName: s.organizer.name
+			} : {},
+			canClearSeats: canClearSeats(s, host, mine, phase, now),
 			round: s.round,
 			revision: s.revision,
 			phase,

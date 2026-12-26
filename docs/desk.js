@@ -31,6 +31,10 @@ function nav(title,tools=''){
 function shell(html){
   app.innerHTML='<div class="theater studio">'+html+'<div id="desknotice" class="toast" role="status" hidden></div></div>';
 }
+export function hostHint(hostOnly,seats){
+  if(!hostOnly)return '开启后只主持，不参与抽签和分配。';
+  return '你不占名额'+(Number.isInteger(seats)&&seats>=1&&seats<=30?'，需邀请 '+seats+' 人抽签。':'，请填写实际抽签人数。');
+}
 function setup(){
   setTitle('新建抽签');
   const old=saved('lastLottery');
@@ -42,13 +46,16 @@ function setup(){
     '<textarea id="entries" rows="6" required placeholder="一行一项，可粘贴名单、数字、任务或地点。&#10;火锅&#10;烤肉&#10;日料"></textarea>'+
     '<div class="hint">最多 500 项，每项不超过 80 字。同名项请加编号。</div>'+
     '<div class="columns"><label>抽签人数<input id="seats" type="number" required min="1" max="30" value="1" inputmode="numeric" /></label><label>抽签顺序<select id="method"><option value="rps">石头剪刀布</option><option value="random">随机排序</option></select></label></div>'+
+    '<label class="hostMode"><span>房主模式<small id="hostHint" aria-live="polite"></small></span>'+
+    '<input id="hostOnly" type="checkbox" role="switch" aria-label="房主模式" aria-describedby="hostHint"></label>'+
     '<div class="legend">分配方式</div><div class="modes">'+
     '<label><input type="radio" name="mode" value="single" checked><span><b>每人一签</b><small>余下的签可继续抽</small></span></label>'+
     '<label><input type="radio" name="mode" value="split"><span><b>全部均分</b><small>每人最多相差一项</small></span></label></div>'+
     '<p class="calc" id="rule"></p><div class="deskError" role="alert" id="formError"></div>'+
     '<button type="submit" id="create" class="gold wideaction">创建抽签</button>'+
     '<div id="practiceOptions" hidden><div class="practiceButtons"><button class="outline" type="button" id="tryCustom">测试自定义抽签</button><button class="outline" type="button" id="tryDrama">测试剧本抽签</button></div><p class="hint">测试仅在本机运行，模拟成员自动参与。</p></div>'+
-    '<p class="hint centered">创建者占一个席位。持链接的其他人可加入或围观。</p></form></main>');
+    '<p class="hint centered">建房后分享链接，其他人可加入或围观。</p></form></main>');
+  const hostOnly=$('#hostOnly');
   const people=$('#seats'), mode=$('#method'),nick=$('#creator'),items=$('#entries');
   let canOrder=false;
   function refresh(){
@@ -60,7 +67,9 @@ function setup(){
     }
     $('#entryCount').textContent=count+' 项';
     $('#practiceOptions').hidden=nick.value!=='shyhs';
-    $('#create').textContent=n===1?'创建并进入抽签':'创建房间并入座';
+    $('#hostHint').textContent=hostHint(hostOnly.checked,n);
+    nick.placeholder=hostOnly.checked?'输入房主昵称':'输入昵称';
+    $('#create').textContent=hostOnly.checked?'创建房间并主持':n===1?'创建并进入抽签':'创建房间并入座';
     const all=$('input[name="mode"]:checked').value==='split';
     $('#rule').textContent=dupes?'有 '+dupes+' 个重复项，请加上编号。':count>500?'签池最多 500 项。':!Number.isInteger(n)||n<1||n>30?'支持 1 至 30 人。':count<n?'请至少填写 '+n+' 项。':all?
       (count%n?'前 '+(count%n)+' 人各抽 '+Math.ceil(count/n)+' 项，其余各抽 '+Math.floor(count/n)+' 项。':'每人抽 '+count/n+' 项。'):
@@ -68,6 +77,7 @@ function setup(){
     $('#formError').textContent='';
   }
   function restore(c){
+    if(c.hostOnly!==undefined)hostOnly.checked=c.hostOnly===true;
     $('#topic').value=c.title||'';nick.value=c.name||nick.value;people.value=c.seats;items.value=c.items.join('\n');
     $('input[value="'+(c.mode==='split'?'split':'single')+'"]').checked=true;refresh();mode.value=c.ordering;
   }
@@ -76,7 +86,7 @@ function setup(){
   $('#clearItems').onclick=()=>{items.value='';refresh();items.focus()};
   if(old)$('#reuse').onclick=()=>restore(old);
   if(para.has('reuse')&&old)restore(old);else refresh();
-  const config=()=>({title:$('#topic').value.trim()||'随机抽签',name:nick.value,items:listText(items.value),seats:+people.value,ordering:mode.value,mode:$('input[name="mode"]:checked').value});
+  const config=()=>({title:$('#topic').value.trim()||'随机抽签',name:nick.value,hostOnly:hostOnly.checked,items:listText(items.value),seats:+people.value,ordering:mode.value,mode:$('input[name="mode"]:checked').value});
   $('#tryDrama').onclick=()=>window.startRehearsal(nick.value);
   $('#tryCustom').onclick=()=>{if(nick.value==='shyhs')createRoom(config(),true)};
   $('#maker').onsubmit=e=>{e.preventDefault();createRoom(config(),false)};
@@ -117,7 +127,8 @@ export async function createRoom(config,demo,releasePortal){
     const proposed=core.create('practice',config,Date.now());
     if(demo){
       seat='practice';testing=true;sim=proposed;
-      for(let i=1;i<sim.seats;i++)core.apply(sim,'bot'+i,{action:'join',round:1,name:'模拟成员 '+i},Date.now());
+      const first=sim.players.length;
+      for(let i=first;i<sim.seats;i++)core.apply(sim,'bot'+i,{action:'join',round:1,name:'模拟成员 '+(i-first+1)},Date.now());
       room=core.view(sim,seat,Date.now());
     }else{
       code=token();seat=identity();
@@ -151,10 +162,10 @@ function simulate(body){
   if(body.action!=='sync')core.apply(sim,seat,body,now);
   let v=core.view(sim,seat,now);
   if(v.phase==='rps'){
-    for(const i of v.contenders)if(i!==0&&!v.locked[i]){
+    for(const i of v.contenders)if(i!==v.mine&&!v.locked[i]){
       core.apply(sim,'bot'+i,{round:v.round,action:'move',move:Math.floor(Math.random()*3),bout:v.bout},now);
     }
-  }else if(v.phase==='draw'&&v.order[v.step]!==0){
+  }else if(v.phase==='draw'&&v.order[v.step]!==v.mine){
     core.apply(sim,'bot'+v.order[v.step],{round:v.round,action:'draw',step:v.step},now);
   }
   return core.view(sim,seat,now);
@@ -205,7 +216,7 @@ async function act(action,extra={}){
       notice('房间已更新，请重新确认。');
     }
     if(data.mine>=0||room?.round!==data.round)watch=false;
-    if(!testing&&data.mine>=0&&!(room?.mine>=0))remember(code,data);
+    if(!testing&&(data.mine>=0||data.host)&&!(room?.mine>=0||room?.host))remember(code,data);
     if(room&&data.round!==room.round&&data.phase==='lobby')
       notice(data.host?'席位已重置，可用原链接邀请成员。':'席位已重置，请重新入座。');
     room=data;offline=false;render();
@@ -226,12 +237,15 @@ function game(v){
   const me=v.mine>=0,p=v.phase;
   if(offline)return '<div class="deskstatus">连接中断，正在核对进度…</div>';
   if(p==='lobby'){
+    if(v.hostOnly&&v.host)return '<div class="deskstatus">等待入座，还差 '+(v.seats-v.players.length)+' 人</div>'+button('invite','邀请成员抽签','gold wideaction');
     if(me)return '<div class="deskstatus">已入座，还差 '+(v.seats-v.players.length)+' 人</div>'+button('invite','邀请朋友加入','gold wideaction');
     if(watch)return '<div class="deskstatus">正在围观，等待成员到齐</div>'+button('unwatch','我也要抽签');
     return '<form id="joinCustom"><input id="guest" maxlength="12" aria-label="你的昵称" required placeholder="请输入昵称" autocomplete="off"><button class="gold" type="submit">加入抽签</button>'+button('watch','围观')+'</form>';
   }
   if(['rps','shaking','reveal'].includes(p)){
     const show=p==='reveal',shake=p==='shaking',can=p==='rps'&&v.contenders.includes(v.mine)&&!v.locked[v.mine];
+    if(v.hostOnly&&v.host&&!show)return '<p class="bout">第 '+v.bout+' 次猜拳</p><div class="deskstatus" role="status">'+
+      (shake?'正在揭晓手势…':'已出拳 '+v.contenders.filter(i=>v.locked[i]).length+' / '+v.contenders.length+' 人')+'</div>';
     const prompt=show?v.message:shake?'石头、剪刀、布！':!me?'正在围观猜拳':!v.contenders.includes(v.mine)?'你的顺序已定，等待加赛':can?'点击手势出拳':'已锁定，等待其他成员';
     const options=show?v.contenders.map(i=>'<div class="choice shown"><i class="hand hand'+v.moves[i]+'"></i><span>'+esc(v.players[i])+'</span><small>'+hand[v.moves[i]]+'</small></div>'):
       hand.map((h,i)=>'<button class="choice'+(v.moves[v.mine]===i?' chosen':'')+'" data-act="move" data-value="'+i+'" '+(can?'':'disabled')+'><i class="hand hand'+(shake?0:i)+'"></i>'+esc(shake?'？':h)+'</button>');
@@ -254,11 +268,11 @@ function seats(v){
   const list=Array.from({length:v.seats},(_,idx)=>{
     const i=inDraw?v.order[idx]:idx,player=v.players[i],current=hasTurn&&idx===v.step;
     const status=!player?'待加入':inDraw?(current?(v.phase==='spinning'?'正在抽签':i===v.mine?'轮到你了':'轮到抽签'):idx<v.step?'已封签':'等待抽签'):
-    v.phase==='lobby'?(i===0?'房主':'已入座'):v.order.includes(i)?'第 '+(v.order.indexOf(i)+1)+' 位':v.locked[i]?'已出拳':'等待出拳';
+    v.phase==='lobby'?(i===0&&!v.hostOnly?'房主':'已入座'):v.order.includes(i)?'第 '+(v.order.indexOf(i)+1)+' 位':v.locked[i]?'已出拳':'等待出拳';
     return '<li class="'+(current?'onturn':'')+'"><em>'+String(idx+1).padStart(2,'0')+'</em><b>'+esc(player||'空席位')+(i===v.mine?'（我）':'')+'</b><span>'+status+'</span></li>';
   });
   const waiting=!testing&&v.players.length===v.seats&&(v.phase==='rps'||(v.phase==='draw'&&v.step===0));
-  const clear=waiting&&v.canClearSeats&&!offline?button('clearSeats','重置席位','seatClear'):'';
+  const clear=!testing&&v.canClearSeats&&!offline?button('clearSeats','重置席位','seatClear'):'';
   const hint=waiting&&!v.host&&v.canClearSeats===false?'<p class="seatHint">'+(v.mine>=0?
     '房主可重置席位。房主离线超过 2 分钟后，你也能重置。':'席位已满。全部成员离线超过 2 分钟后，围观者可重置席位。')+'</p>':'';
   return '<div class="queue"><div class="boardtop"><h2>'+(inDraw?'抽签顺序':'参与成员')+'</h2><div class="seatActions"><span>'+(inDraw?'已抽取 '+v.step:'已入座 '+v.players.length)+' / '+v.seats+'</span>'+clear+'</div></div>'+hint+'<ol>'+list.join('')+'</ol></div>';
@@ -277,7 +291,7 @@ function scriptResults(v){
         '<li><b>第 '+(g.start+i)+' 集</b><span>'+s+' 场</span><span>'+c+' 段动作提示</span></li>').join('')+'</ol></details>':'';
       return '<article class="'+(g.result.own?'myGroup':'')+'"><div><b>'+esc(g.result.name)+(g.result.own?'（我）':'')+'</b><span>'+esc(g.name)+'</span></div><h2>'+g.range+'</h2><p>'+groupCounts(g)+'</p>'+details+'</article>';
     }).join('')+'</div><div class="playAgain">'+button('summary','复制分配结果','gold')+
-    (v.host&&v.seats>1?button('again','原班人马再抽'):'')+'</div>';
+    (v.host&&(v.seats>1||v.hostOnly)?button('again',v.seats===1?'再抽一次':'原班人马再抽'):'')+'</div>';
 }
 function scriptPlan(v){
   return '<details class="allocationPlan"><summary>查看分组 · 共 '+v.seats+' 组</summary>'+
@@ -295,17 +309,20 @@ function render(){
   $('#live').classList.toggle('scriptLive',!!script);
   if($('#roomHome')&&script){$('#roomHome').href='?scripts=1';$('#roomHome').textContent='剧本分配'}
   const pool=(!done&&['draw','spinning','lobby'].includes(v.phase));
+  const hosted=v.hostOnly&&v.host;
+  const hostLine=v.hostOnly?'<p class="hostLine">房主 <bdi>'+esc(v.hostName)+'</bdi>'+(hosted?'（我）':'')+' · 只主持，不参与抽签</p>':'';
+  const canReset=v.host&&!testing&&!v.canClearSeats&&(hosted?v.players.length>0:v.seats>1&&(v.players.length>1||done));
   const art=pool?'<div class="ticketArt'+(v.phase==='spinning'?' rolling':'')+'" aria-hidden="true"><div class="image"></div></div>':'';
   $('#live').innerHTML='<div class="liveTitle">'+(testing?'<div class="practiceFlag">本机测试 · 模拟成员自动参与</div>':'')+
     (script?'<div class="slateNo">剧本分配'+(script.id==='new'?'':'　/　'+esc(script.id))+'</div>':'')+
     '<h1>'+esc(v.title)+'</h1>'+(script?'<p class="planLine">'+esc(allocationSummary(script))+'</p>':'')+
-    '<div class="facts">第 '+v.round+' 轮<span>·</span>'+v.seats+' 人<span>·</span>'+(script?'每人一组':v.mode==='single'?'每人一签':'全部均分')+'<span>·</span>'+(v.seats===1?'单人抽签':v.ordering==='rps'?'猜拳定序':'随机定序')+'</div></div>'+
+    '<div class="facts">第 '+v.round+' 轮<span>·</span>'+v.seats+' 人<span>·</span>'+(script?'每人一组':v.mode==='single'?'每人一签':'全部均分')+'<span>·</span>'+(v.seats===1?'单人抽签':v.ordering==='rps'?'猜拳定序':'随机定序')+'</div>'+hostLine+'</div>'+
     art+'<div class="deskControl" aria-live="polite">'+game(v)+'</div>'+
-    (!done&&v.seats>1?seats(v):'')+
+    (!done&&(v.seats>1||v.hostOnly)?seats(v):'')+
     (script&&!done?scriptPlan(v):'')+
-    '<div class="roomnote"><span>'+(v.mine<0?'围观中':v.host?'房主':'参与者')+(script?' · '+v.seats+' 组':' · 签池共 '+v.itemsCount+' 项')+(!done&&v.seats>1?' · 全部抽完后揭晓':'')+'</span>'+
-      (idle&&v.mine>=0&&v.players.length>1?button('leave','退出席位','textBtn'):'')+
-      (v.host&&!testing&&!v.canClearSeats&&v.seats>1&&(v.players.length>1||done)?button('reset','换人重开','textBtn'):'')+
+    '<div class="roomnote"><span>'+(v.host?'房主':v.mine<0?'围观中':'参与者')+(script?' · '+v.seats+' 组':' · 签池共 '+v.itemsCount+' 项')+(!done&&v.seats>1?' · 全部抽完后揭晓':'')+'</span>'+
+      (idle&&v.mine>=0&&(v.hostOnly||v.players.length>1)?button('leave','退出席位','textBtn'):'')+
+      (canReset?button('reset','换人重开','textBtn'):'')+
       (v.host?(script?'<a href="'+esc(scriptPath(v))+'">另建分配房间</a>':'<a href="?new=1&reuse=1">编辑签池</a>'):'')+'</div>';
   if(showPlan&&$('.allocationPlan'))$('.allocationPlan').open=true;
   if($('#guest')){$('#guest').value=previous;if(editing)$('#guest').focus()}
@@ -350,6 +367,11 @@ async function onPress(e){
         $('#restart .message').textContent='新一轮会替换当前结果。请先复制需要的分配结果。';
         $('#restart [data-act="confirm"]').textContent='确认再抽';
       }
+    }
+    if(room.hostOnly&&a!=='again'){
+      $('#restart .message').textContent=(clear?'清空参与者席位、猜拳记录和抽签顺序，保留当前'+(room.script?'分组':'剩余签项')+'。':
+        '清空参与者席位和本轮进度，恢复全部'+(room.script?'分组':'签项')+'。请先复制需要的结果。')+
+        '房主和邀请链接不变，参与者需重新入座。';
     }
     $('#restart').showModal();return;
   }

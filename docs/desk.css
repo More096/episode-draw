@@ -29,6 +29,17 @@
 .studio select{height:51px}
 .studio select:disabled{opacity:.7}
 .studio input:focus,.studio select:focus,.studio textarea:focus{outline:0;border-color:#ffcf80;box-shadow:0 0 0 3px #ffcf8019}
+.studio label.hostMode,.portBox label.hostMode{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;border:1px solid #344965;background:#0b172d;border-radius:12px;padding:12px 14px;color:#e0eafb;cursor:pointer}
+.hostMode small{display:block;font-size:13px;line-height:1.5;margin-top:3px;font-weight:400;color:#aebed7}
+.hostMode:has(:checked){background:linear-gradient(105deg,#342a20aa,#181d2b);border-color:#927748}
+.hostMode:has(:checked) span{color:var(--gold)}
+.hostMode:has(:checked) small{color:#e8d6b7}
+.hostMode input[role=switch],.studio .hostMode input[role=switch]{appearance:none;flex:none;display:block;width:44px;height:26px;border:none;margin:0;padding:3px;border-radius:20px;background:#405675;cursor:pointer;transition:background .18s}
+.hostMode input[role=switch]::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:#eef3ff;transition:transform .18s}
+.hostMode input[role=switch]:checked{background:var(--gold)}
+.hostMode input[role=switch]:checked::before{transform:translateX(18px);background:#2b2216}
+.hostMode:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.hostLine{margin:12px auto 0;width:fit-content;max-width:100%;padding:5px 13px;font-size:.88rem;line-height:1.6;overflow-wrap:anywhere;border:1px solid #a9854c70;border-radius:12px;color:#ffdc98;background:#352e24aa}
 .clabel,.legend{margin:21px 0 9px}
 .clabel,.roomnote{justify-content:space-between;gap:10px;flex-wrap:wrap}
 .clabel em{font-size:.82rem;color:#ffda95;margin-left:6px;font-style:normal}
